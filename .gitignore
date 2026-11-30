@@ -6,3 +6,8 @@ settings.json
 logs/
 profiles/
 dist/
+*.exe
+*.dll
+*.pdb
+*.deps.json
+*.runtimeconfig.json

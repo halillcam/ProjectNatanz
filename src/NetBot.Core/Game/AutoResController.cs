@@ -125,16 +125,30 @@ public sealed class AutoResController : IBotModule
     private SkillInfo? ResolveSelectedSkill()
     {
         var learned = _game.GetLearnedResSkillsSnapshot();
-        if (learned.Count == 0)
-            return null;
+        var catalog = _game.GetCatalogResSkillsSnapshot();
 
         if (_settings.SelectedResSkillId != 0)
         {
-            var chosen = learned.FirstOrDefault(s => s.Id == _settings.SelectedResSkillId);
+            var chosen = learned.FirstOrDefault(s => s.Id == _settings.SelectedResSkillId)
+                         ?? catalog.FirstOrDefault(s => s.Id == _settings.SelectedResSkillId);
             if (chosen != null) return chosen;
+
+            return new SkillInfo(
+                _settings.SelectedResSkillId,
+                $"RES_{_settings.SelectedResSkillId}",
+                4000,
+                IsResSkill: true,
+                IsGroupRes: false,
+                LocalizedName: "Seçili Res Skili");
         }
 
-        return learned[^1];
+        if (learned.Count > 0)
+            return learned[^1];
+
+        if (catalog.Count > 0)
+            return catalog[0];
+
+        return null;
     }
 
     private Entity? FindDeadPartyMemberInRange()

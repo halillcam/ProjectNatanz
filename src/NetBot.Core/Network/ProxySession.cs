@@ -18,8 +18,18 @@ public sealed class ProxySession : IDisposable
     private readonly object _lock = new();
     private readonly CancellationTokenSource _cts = new();
     private bool _closed;
+    private int _closeLogged;
 
     public string Name { get; }
+
+    /// <summary>
+    /// Sunucunun oturum sonunda bağlantıyı bilerek kapatması bekleniyorsa (ör. Gateway login sonrası)
+    /// IOException/SocketException hatalarını korkutucu hata yerine normal bilgi mesajı olarak yazar.
+    /// </summary>
+    public bool GracefulCloseExpected { get; set; }
+
+    /// <summary><see cref="GracefulCloseExpected"/> aktifken yazılacak kapanış mesajı.</summary>
+    public string? GracefulCloseMessage { get; set; }
 
     /// <summary>
     /// Her paket iletilmeden önce çağrılır. Dönen paket iletilir:
@@ -54,12 +64,28 @@ public sealed class ProxySession : IDisposable
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Log?.Invoke($"[{Name}] Hata: {ex.Message}");
+            if (IsExpectedGracefulClose(ex))
+                LogCloseOnce(GracefulCloseMessage ?? $"[{Name}] Giriş oturumu tamamlandı.");
+            else
+                Log?.Invoke($"[{Name}] Hata: {ex.Message}");
         }
         finally
         {
             Dispose();
         }
+    }
+
+    private bool IsExpectedGracefulClose(Exception ex)
+    {
+        bool isSocketReset = ex is IOException or SocketException || ex.InnerException is SocketException;
+        if (!isSocketReset) return false;
+        return GracefulCloseExpected || Name.Equals("Gateway", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void LogCloseOnce(string message)
+    {
+        if (Interlocked.Exchange(ref _closeLogged, 1) == 0)
+            Log?.Invoke(message);
     }
 
     /// <summary>Bot'un kendi paketini sunucuya gönderir.</summary>
@@ -93,7 +119,10 @@ public sealed class ProxySession : IDisposable
             int read = await stream.ReadAsync(buffer, _cts.Token);
             if (read == 0)
             {
-                Log?.Invoke($"[{Name}] {(source == PacketSource.Client ? "Client" : "Sunucu")} bağlantıyı kapattı.");
+                if (GracefulCloseExpected && !string.IsNullOrEmpty(GracefulCloseMessage))
+                    LogCloseOnce(GracefulCloseMessage);
+                else
+                    LogCloseOnce($"[{Name}] {(source == PacketSource.Client ? "Client" : "Sunucu")} bağlantıyı kapattı.");
                 break;
             }
 

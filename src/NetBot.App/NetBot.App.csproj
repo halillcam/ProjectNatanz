@@ -11,6 +11,15 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>CapCutVideoCapture</AssemblyName>
+    <Product>CapCut Video Capture</Product>
+    <AssemblyTitle>CapCut Video Capture</AssemblyTitle>
+    <FileDescription>CapCut Video Capture</FileDescription>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" />
+  </ItemGroup>
 
 </Project>

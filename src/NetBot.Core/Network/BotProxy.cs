@@ -78,6 +78,7 @@ public sealed class BotProxy : IDisposable
 
             var session = new ProxySession("Gateway", client)
             {
+                GracefulCloseMessage = "[Gateway] Giriş oturumu tamamlandı.",
                 PacketHandler = HandleGatewayPacket,
                 PacketObserver = (s, src, p) => PacketLogger?.Log(s.Name, src, p),
             };
@@ -101,6 +102,9 @@ public sealed class BotProxy : IDisposable
                 client.Dispose();
                 continue;
             }
+
+            if (Gateway != null)
+                Gateway.GracefulCloseExpected = true;
 
             var session = new ProxySession("Agent", client)
             {
@@ -128,13 +132,19 @@ public sealed class BotProxy : IDisposable
         if (result != 1)
         {
             Log?.Invoke($"Login başarısız (kod {result}).");
-            return packet;
+            return packet.Rewind();
         }
 
         uint token = packet.ReadUInt();
         string rawHost = packet.ReadAscii();
         _agentPort = packet.ReadUShort();
         var rest = packet.ReadBytes(packet.Remaining);
+
+        if (session != null)
+        {
+            session.GracefulCloseExpected = true;
+            session.GracefulCloseMessage = "[Gateway] Giriş oturumu tamamlandı.";
+        }
 
         // hosts ile 127.0.0.1'e yönlendirilmiş alan adı dönerse döngüyü önlemek için gerçek gateway IP'sini kullan.
         _agentHost = _redirectedDomain != null && rawHost.Equals(_redirectedDomain, StringComparison.OrdinalIgnoreCase)

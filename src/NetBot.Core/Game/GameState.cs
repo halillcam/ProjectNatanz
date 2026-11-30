@@ -75,6 +75,8 @@ public sealed class Entity
     public bool IsPlayer { get; set; }
     public bool IsMob { get; set; }
     public bool IsDead { get; set; }
+    public byte Status { get; set; }
+    public bool IsGmFlagged { get; set; }
     public Position Position { get; set; }
 }
 
@@ -94,6 +96,7 @@ public sealed class GameState
     public byte InventorySize { get; set; }
     public Dictionary<byte, InventoryItem> Inventory { get; } = new();
     public List<SkillInfo> LearnedResSkills { get; } = new();
+    public List<SkillInfo> CatalogResSkills { get; } = new();
     public List<PartyMember> Party { get; } = new();
     public Dictionary<uint, Entity> Entities { get; } = new();
 
@@ -101,6 +104,7 @@ public sealed class GameState
     public event Action? InventoryChanged;
     public event Action? SkillsChanged;
     public event Action? EntitiesChanged;
+    public event Action<Entity>? EntitySpawned;
     public event Action<Entity>? EntityStateChanged;
     public event Action<uint, uint>? EntityTargeted;
     public event Action<Entity?>? TargetChanged;
@@ -111,6 +115,7 @@ public sealed class GameState
     public void RaiseInventoryChanged() => InventoryChanged?.Invoke();
     public void RaiseSkillsChanged() => SkillsChanged?.Invoke();
     public void RaiseEntitiesChanged() => EntitiesChanged?.Invoke();
+    public void RaiseEntitySpawned(Entity entity) => EntitySpawned?.Invoke(entity);
     public void RaiseEntityStateChanged(Entity entity) => EntityStateChanged?.Invoke(entity);
     public void RaiseEntityTargeted(uint casterUniqueId, uint targetUniqueId) => EntityTargeted?.Invoke(casterUniqueId, targetUniqueId);
     public void RaiseTargetChanged(Entity? target) => TargetChanged?.Invoke(target);
@@ -121,6 +126,43 @@ public sealed class GameState
     {
         lock (SkillsLock)
             return LearnedResSkills.ToList();
+    }
+
+    public List<SkillInfo> GetCatalogResSkillsSnapshot()
+    {
+        lock (SkillsLock)
+            return CatalogResSkills.ToList();
+    }
+
+    public void SetCatalogResSkills(IEnumerable<SkillInfo> skills)
+    {
+        lock (SkillsLock)
+        {
+            CatalogResSkills.Clear();
+            CatalogResSkills.AddRange(skills);
+        }
+        RaiseSkillsChanged();
+    }
+
+    public bool AddLearnedResSkill(SkillInfo skill)
+    {
+        bool added;
+        lock (SkillsLock)
+        {
+            if (LearnedResSkills.Any(s => s.Id == skill.Id))
+            {
+                added = false;
+            }
+            else
+            {
+                LearnedResSkills.Add(skill);
+                LearnedResSkills.Sort((a, b) => a.Id.CompareTo(b.Id));
+                added = true;
+            }
+        }
+        if (added)
+            RaiseSkillsChanged();
+        return added;
     }
 
     public bool IsPartyMember(string? name)

@@ -1,4 +1,5 @@
 using NetBot.Core.Config;
+using NetBot.Core.Launch;
 using NetBot.Core.Network;
 
 namespace NetBot.Core.Game;
@@ -8,7 +9,8 @@ public sealed record TargetSupportStatus(
     string MasterStatusText,
     bool UsingBackup,
     string LastTargetName,
-    string LastTargetKind);
+    string LastTargetKind,
+    string HotkeyStateText = "");
 
 /// <summary>
 /// Yedekli (1. ve 2. Master) Target Support otomasyon modülü.
@@ -24,14 +26,18 @@ public sealed class TargetSupportController : IBotModule
     private readonly Func<bool> _isConnected;
     private readonly Action<Packet> _sendToServer;
     private readonly Action<string>? _log;
+    private readonly GlobalHotkeyMonitor _hotkeyMonitor = new();
     private readonly object _lock = new();
 
     private bool _active;
     private bool _usingBackup;
+    private bool _hotkeyToggleOn;
     private string _activeMasterName = "";
     private string _masterStatusText = "Bekliyor";
     private string _lastTargetName = "-";
     private string _lastTargetKind = "-";
+    private uint _lastMasterTargetUid;
+    private long _lastMasterTargetTickMs;
     private uint _lastLockedTargetId;
     private long _lastLockTickMs;
     private CancellationTokenSource? _pendingLockCts;
@@ -67,16 +73,148 @@ public sealed class TargetSupportController : IBotModule
         _game.EntityStateChanged += OnEntityStateChanged;
         _game.PartyChanged += RefreshMasterState;
         _game.EntityTargeted += OnEntityTargeted;
+
+        _hotkeyMonitor.Pressed += OnHotkeyPressed;
+        _hotkeyMonitor.Released += OnHotkeyReleased;
+        NotifyHotkeyConfigChanged();
     }
 
     private void OnEntityStateChanged(Entity _) => RefreshMasterState();
+
+    public void NotifyHotkeyConfigChanged()
+    {
+        lock (_lock)
+            _hotkeyToggleOn = false;
+
+        _hotkeyMonitor.Configure(_settings.Hotkey);
+        RefreshMasterState();
+    }
+
+    private string NormalizedHotkeyMode()
+    {
+        string mode = (_settings.HotkeyMode ?? "Hold").Trim();
+        if (mode.Equals("Toggle", StringComparison.OrdinalIgnoreCase)) return "Toggle";
+        if (mode.Equals("Press", StringComparison.OrdinalIgnoreCase)) return "Press";
+        return "Hold";
+    }
+
+    private string BuildHotkeyStateTextLocked()
+    {
+        if (!_hotkeyMonitor.IsConfigured)
+            return "Kısayol: Yok (Sürekli Otomatik)";
+
+        string key = _hotkeyMonitor.CurrentDisplayText;
+        string mode = NormalizedHotkeyMode();
+        return mode switch
+        {
+            "Toggle" => _hotkeyToggleOn
+                ? $"Kısayol [{key} / Aç-Kapa]: AÇIK"
+                : $"Kısayol [{key} / Aç-Kapa]: KAPALI",
+            "Press" => $"Kısayol [{key} / Tek Basış]: Hazır",
+            _ => _hotkeyMonitor.IsPressed
+                ? $"Kısayol [{key} / Basılı Tut]: BASILI (Aktif)"
+                : $"Kısayol [{key} / Basılı Tut]: Bekliyor",
+        };
+    }
+
+    private bool IsHotkeyAllowingAutoLockLocked()
+    {
+        if (!_hotkeyMonitor.IsConfigured)
+            return true;
+
+        return NormalizedHotkeyMode() switch
+        {
+            "Toggle" => _hotkeyToggleOn,
+            "Press" => false,
+            _ => _hotkeyMonitor.IsPressed,
+        };
+    }
+
+    private void OnHotkeyPressed()
+    {
+        if (!_active || !_settings.Enabled || !_isConnected())
+        {
+            RefreshMasterState();
+            return;
+        }
+
+        string mode = NormalizedHotkeyMode();
+        string keyText = _hotkeyMonitor.CurrentDisplayText;
+
+        if (mode == "Toggle")
+        {
+            bool nowOn;
+            lock (_lock)
+            {
+                _hotkeyToggleOn = !_hotkeyToggleOn;
+                nowOn = _hotkeyToggleOn;
+                if (!nowOn) CancelPendingLock();
+            }
+            _log?.Invoke($"[TargetSupport] Kısayol ({keyText}) -> {(nowOn ? "AÇILDI" : "KAPATILDI")}.");
+            if (nowOn)
+                TryLockLastKnownMasterTarget(immediate: true);
+            RefreshMasterState();
+            return;
+        }
+
+        if (mode == "Press")
+        {
+            TryLockLastKnownMasterTarget(immediate: true);
+            RefreshMasterState();
+            return;
+        }
+
+        // Hold modu: basıldığı anda Master'ın son hedefi varsa hemen kilitle.
+        TryLockLastKnownMasterTarget(immediate: true);
+        RefreshMasterState();
+    }
+
+    private void OnHotkeyReleased()
+    {
+        if (NormalizedHotkeyMode() == "Hold")
+        {
+            lock (_lock)
+                CancelPendingLock();
+            RefreshMasterState();
+        }
+    }
+
+    private void TryLockLastKnownMasterTarget(bool immediate)
+    {
+        RefreshMasterState();
+        uint targetUid;
+        string masterName;
+        long ageMs;
+
+        lock (_lock)
+        {
+            if (!_active || !_settings.Enabled || !_isConnected())
+                return;
+            targetUid = _lastMasterTargetUid;
+            masterName = _activeMasterName;
+            ageMs = Environment.TickCount64 - _lastMasterTargetTickMs;
+        }
+
+        if (targetUid == 0 || string.IsNullOrEmpty(masterName) || ageMs > 15_000)
+            return;
+
+        if (!IsValidTarget(targetUid, out _))
+            return;
+
+        lock (_lock)
+        {
+            CancelPendingLock();
+            if (immediate)
+                CommitTargetLockLocked(targetUid, masterName);
+        }
+    }
 
     public TargetSupportStatus CurrentStatus
     {
         get
         {
             lock (_lock)
-                return new TargetSupportStatus(_activeMasterName, _masterStatusText, _usingBackup, _lastTargetName, _lastTargetKind);
+                return new TargetSupportStatus(_activeMasterName, _masterStatusText, _usingBackup, _lastTargetName, _lastTargetKind, BuildHotkeyStateTextLocked());
         }
     }
 
@@ -97,6 +235,7 @@ public sealed class TargetSupportController : IBotModule
         lock (_lock)
         {
             _active = false;
+            _hotkeyToggleOn = false;
             CancelPendingLock();
         }
         RefreshMasterState();
@@ -182,8 +321,8 @@ public sealed class TargetSupportController : IBotModule
                 }
             }
 
-            if (prevMaster != _activeMasterName || prevBackup != _usingBackup || prevStatus != _masterStatusText)
-                notify = new TargetSupportStatus(_activeMasterName, _masterStatusText, _usingBackup, _lastTargetName, _lastTargetKind);
+            string hotkeyText = BuildHotkeyStateTextLocked();
+            notify = new TargetSupportStatus(_activeMasterName, _masterStatusText, _usingBackup, _lastTargetName, _lastTargetKind, hotkeyText);
         }
 
         if (transitionLog != null)
@@ -232,6 +371,16 @@ public sealed class TargetSupportController : IBotModule
             return;
 
         long now = Environment.TickCount64;
+        lock (_lock)
+        {
+            // Master'ın son geçerli hedefini her zaman sakla (kısayola basıldığında anında kilitlemek için).
+            _lastMasterTargetUid = targetUid;
+            _lastMasterTargetTickMs = now;
+
+            if (!IsHotkeyAllowingAutoLockLocked())
+                return;
+        }
+
         int switchCd = Math.Max(0, _settings.SwitchCooldownMs);
         int minDelay = Math.Max(0, _settings.MinDelayMs);
         int maxDelay = Math.Max(minDelay, _settings.MaxDelayMs);
@@ -265,6 +414,8 @@ public sealed class TargetSupportController : IBotModule
                 lock (_lock)
                 {
                     if (ct.IsCancellationRequested || !_active || !_settings.Enabled || !_isConnected())
+                        return;
+                    if (!IsHotkeyAllowingAutoLockLocked())
                         return;
                     CommitTargetLockLocked(targetUid, capturedMaster);
                 }
@@ -318,7 +469,7 @@ public sealed class TargetSupportController : IBotModule
         _lastLockTickMs = Environment.TickCount64;
         _lastTargetName = targetName;
         _lastTargetKind = targetKind;
-        var snapshot = new TargetSupportStatus(_activeMasterName, _masterStatusText, _usingBackup, _lastTargetName, _lastTargetKind);
+        var snapshot = new TargetSupportStatus(_activeMasterName, _masterStatusText, _usingBackup, _lastTargetName, _lastTargetKind, BuildHotkeyStateTextLocked());
 
         _sendToServer(new Packet(ClientSelectTarget).WriteUInt(targetUid));
         _game.CurrentTargetId = targetUid;
@@ -331,6 +482,9 @@ public sealed class TargetSupportController : IBotModule
     public void Dispose()
     {
         Stop();
+        _hotkeyMonitor.Pressed -= OnHotkeyPressed;
+        _hotkeyMonitor.Released -= OnHotkeyReleased;
+        _hotkeyMonitor.Dispose();
         _game.EntitiesChanged -= RefreshMasterState;
         _game.EntityStateChanged -= OnEntityStateChanged;
         _game.PartyChanged -= RefreshMasterState;

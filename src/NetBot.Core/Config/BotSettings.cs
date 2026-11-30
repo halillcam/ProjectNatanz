@@ -7,6 +7,7 @@ public sealed class BotSettings
 {
     public LoginSettings Login { get; set; } = new();
     public ProtectionSettings Protection { get; set; } = new();
+    public GmRadarSettings GmRadar { get; set; } = new();
     public PartyCommandSettings PartyCommand { get; set; } = new();
     public TargetSupportSettings TargetSupport { get; set; } = new();
 
@@ -18,6 +19,7 @@ public sealed class BotSettings
         if (!File.Exists(path))
             return new BotSettings();
         var loaded = JsonSerializer.Deserialize<BotSettings>(File.ReadAllText(path), JsonOptions) ?? new BotSettings();
+        loaded.Login.LogPackets = false;
         loaded.PartyCommand.EnsureMigrated();
         return loaded;
     }
@@ -101,6 +103,14 @@ public sealed class BotSettings
         Protection.PlayerAttackSoundPath = sp.PlayerAttackSoundPath;
         Protection.AlertVolumePercent = sp.AlertVolumePercent;
 
+        var sg = source.GmRadar;
+        GmRadar.Enabled = sg.Enabled;
+        GmRadar.StopTargetSupportOnGm = sg.StopTargetSupportOnGm;
+        GmRadar.AlarmSoundPath = sg.AlarmSoundPath;
+        GmRadar.AlarmVolumePercent = sg.AlarmVolumePercent;
+        GmRadar.WatchList = new List<string>(sg.WatchList);
+        GmRadar.WhitelistCsv = sg.WhitelistCsv;
+
         var sc = source.PartyCommand;
         PartyCommand.Enabled = sc.Enabled;
         PartyCommand.CommanderName = sc.CommanderName;
@@ -127,6 +137,8 @@ public sealed class BotSettings
         TargetSupport.SwitchCooldownMs = st.SwitchCooldownMs;
         TargetSupport.PlayersOnly = st.PlayersOnly;
         TargetSupport.ReturnToPrimaryWhenAlive = st.ReturnToPrimaryWhenAlive;
+        TargetSupport.Hotkey = st.Hotkey;
+        TargetSupport.HotkeyMode = st.HotkeyMode;
     }
 }
 
@@ -140,8 +152,8 @@ public sealed class LoginSettings
     public string GatewayHost { get; set; } = "";
     /// <summary>Gerçek gateway portu.</summary>
     public int GatewayPort { get; set; } = 7001;
-    /// <summary>Paketleri logs klasörüne kaydet (paket yapısı çözmek için).</summary>
-    public bool LogPackets { get; set; }
+    /// <summary>Paketleri logs klasörüne kaydet (varsayılan kapalı — disk logu yazılmaz).</summary>
+    public bool LogPackets { get; set; } = false;
     /// <summary>Bot'un client için dinleyeceği yerel gateway portu.</summary>
     public int LocalGatewayPort { get; set; } = 7001;
     /// <summary>Bot'un client için dinleyeceği yerel agent portu.</summary>
@@ -260,4 +272,65 @@ public sealed class TargetSupportSettings
     public bool PlayersOnly { get; set; } = false;
     /// <summary>1. Target Master canlanıp alana döndüğünde otomatik geri geçilsin mi.</summary>
     public bool ReturnToPrimaryWhenAlive { get; set; } = true;
+    /// <summary>Target Support kısayol tuşu/kombinasyonu (ör. F1, Alt+Q, XButton1). Boşsa sürekli aktif.</summary>
+    public string Hotkey { get; set; } = "";
+    /// <summary>Kısayol çalışma modu: "Hold" (Basılı Tut), "Toggle" (Aç-Kapa), "Press" (Tek Basış).</summary>
+    public string HotkeyMode { get; set; } = "Hold";
+}
+
+public sealed class GmRadarSettings
+{
+    /// <summary>GM / GA / Event erken uyarı radarı aktif mi.</summary>
+    public bool Enabled { get; set; } = true;
+    /// <summary>GM/Yetkili alana girdiğinde aktif Target Support modülünü otomatik durdur.</summary>
+    public bool StopTargetSupportOnGm { get; set; } = true;
+    /// <summary>GM/Yetkili tespiti için özel alarm ses dosyası (.wav / .mp3).</summary>
+    public string AlarmSoundPath { get; set; } = "";
+    /// <summary>GM/Yetkili alarm ses seviyesi (%0 - %100).</summary>
+    public int AlarmVolumePercent { get; set; } = 100;
+    /// <summary>Kullanıcının elle eklediği GM/Yetkili izleme listesi.</summary>
+    public List<string> WatchList { get; set; } = new();
+    /// <summary>GM/Yetkili alarmında yoksayılacak zararsız isimler (virgülle ayrılmış).</summary>
+    public string WhitelistCsv { get; set; } = "Apo_EventBot";
+
+    public bool IsWhitelisted(string? characterName)
+    {
+        if (string.IsNullOrWhiteSpace(characterName) || string.IsNullOrWhiteSpace(WhitelistCsv))
+            return false;
+
+        string target = characterName.Trim();
+        foreach (var raw in WhitelistCsv.Split(new[] { ',', ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string entry = raw.Trim();
+            if (entry.Length > 0 && target.Equals(entry, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    public bool AddWatchName(string name)
+    {
+        string trimmed = name.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return false;
+        if (WatchList.Any(w => w.Equals(trimmed, StringComparison.OrdinalIgnoreCase)))
+            return false;
+        WatchList.Add(trimmed);
+        return true;
+    }
+
+    public bool RemoveWatchName(string name)
+    {
+        string trimmed = name.Trim();
+        return WatchList.RemoveAll(w => w.Equals(trimmed, StringComparison.OrdinalIgnoreCase)) > 0;
+    }
+
+    public bool MatchesWatchList(string? characterName)
+    {
+        if (string.IsNullOrWhiteSpace(characterName)) return false;
+        string trimmed = characterName.Trim();
+        return WatchList.Any(w =>
+            !string.IsNullOrWhiteSpace(w) &&
+            (trimmed.Equals(w.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             trimmed.Contains(w.Trim(), StringComparison.OrdinalIgnoreCase)));
+    }
 }

@@ -1,3 +1,4 @@
+using System.Reflection;
 using NetBot.Core.Config;
 using NetBot.Core.Game;
 using NetBot.Core.Launch;
@@ -8,13 +9,14 @@ namespace NetBot.App;
 public sealed class MainForm : Form
 {
     private const string SettingsFile = "settings.json";
-    private const string AppTitle = "Yardımcı Araç";
+    private const string AppTitle = "CapCut Video Capture";
 
     private readonly BotSettings _settings = BotSettings.Load(SettingsFile);
     private readonly GameState _game = new();
     private readonly BotEngine _engine = new();
     private readonly AlertSoundPlayer _soundPlayer = new();
     private readonly ProtectionController _protection;
+    private readonly GmRadarController _gmRadar;
     private readonly PartyCommandController _partyCommand;
     private readonly AutoResController _autoRes;
     private readonly TargetSupportController _targetSupport;
@@ -29,6 +31,7 @@ public sealed class MainForm : Form
     private PortProxyRedirector? _portProxy;
     private HostsRedirector? _hostsRedirect;
     private TcpPortMonitor? _portMonitor;
+    private Icon? _appIcon;
 
     // Sistem tepsisi
     private readonly NotifyIcon _trayIcon;
@@ -36,9 +39,9 @@ public sealed class MainForm : Form
     private readonly ToolStripMenuItem _trayToggleClient = new("Client'ı Gizle");
 
     // Sabit üst kontrol barı
-    private readonly Button _saveSettingsButton = new() { Text = "Ayarları Kaydet", AutoSize = true };
-    private readonly Button _botStartButton = new() { Text = "Botu Başlat", AutoSize = true };
-    private readonly Button _botStopButton = new() { Text = "Botu Durdur", AutoSize = true, Enabled = false };
+    private readonly SroButton _saveSettingsButton = new() { Text = "Ayarları Kaydet", AutoSize = true };
+    private readonly SroButton _botStartButton = new() { Text = "Botu Başlat", AutoSize = true, AccentIndicator = DarkTheme.Success };
+    private readonly SroButton _botStopButton = new() { Text = "Botu Durdur", AutoSize = true, Enabled = false, AccentIndicator = DarkTheme.Danger };
     private readonly Label _botStatusLabel = new()
     {
         AutoSize = true,
@@ -48,58 +51,81 @@ public sealed class MainForm : Form
         Margin = new Padding(14, 7, 6, 0),
     };
 
+    // Alt konsol (kırmızı alarm vurgusu destekli RichTextBox)
+    private readonly RichTextBox _log = new()
+    {
+        Dock = DockStyle.Fill,
+        ReadOnly = true,
+        DetectUrls = false,
+        WordWrap = false,
+        ScrollBars = RichTextBoxScrollBars.Vertical,
+        BackColor = DarkTheme.LogBg,
+        ForeColor = DarkTheme.Text,
+        Font = DarkTheme.MonoFont,
+    };
+
     // Giriş
-    private readonly TextBox _clientPath = new() { Width = 330 };
+    private readonly TextBox _clientPath = new() { Width = 335 };
     private readonly TextBox _clientArgs = new() { Width = 110 };
     private readonly TextBox _gatewayHost = new() { Width = 145 };
-    private readonly TextBox _gatewayDomain = new() { Width = 220 };
+    private readonly TextBox _gatewayDomain = new() { Width = 225 };
     private readonly TextBox _portProxyListen = new() { Width = 125 };
-    private readonly Button _startButton = new() { Text = "Oyunu Başlat / Bağlan", AutoSize = true };
-    private readonly TextBox _log = new()
-    {
-        Dock = DockStyle.Bottom,
-        Height = 145,
-        Multiline = true,
-        ReadOnly = true,
-        ScrollBars = ScrollBars.Vertical,
-    };
-    private readonly Label _status = new() { AutoSize = true, Text = "Durum: Bekliyor", Font = DarkTheme.BoldFont };
+    private readonly SroButton _startButton = new() { Text = "Oyunu Başlat / Bağlan", AutoSize = true, AccentIndicator = DarkTheme.TabActiveTop };
+    private readonly Label _status = new() { AutoSize = true, Text = "Durum: Bekliyor", Font = DarkTheme.BoldFont, Margin = new Padding(8, 7, 0, 0) };
     private readonly Label _nick = new() { AutoSize = true, Text = "Nick: -", Font = DarkTheme.BoldFont };
     private readonly Label _level = new() { AutoSize = true, Text = "Level: -" };
-    private readonly DarkBar _hpBar = new() { Width = 340, Height = 24, FillColor = DarkTheme.HpFill, OverlayText = "HP: -" };
-    private readonly DarkBar _mpBar = new() { Width = 340, Height = 24, FillColor = DarkTheme.MpFill, OverlayText = "MP: -" };
+    private readonly SroBar _hpBar = new() { Width = 355, Height = 24, FillColor = DarkTheme.HpFill, OverlayText = "HP: -" };
+    private readonly SroBar _mpBar = new() { Width = 355, Height = 24, FillColor = DarkTheme.MpFill, OverlayText = "MP: -" };
     private readonly Label _badStatusLabel = new() { AutoSize = true, Text = "Durum Efekti: Temiz", ForeColor = DarkTheme.Muted };
 
-    // Koruma
+    // Koruma + PvP Uyarı
     private readonly Label _protectionInventory = new()
     {
         AutoSize = true,
         ForeColor = DarkTheme.Muted,
         Text = "Envanter: Henüz yüklenmedi",
     };
-    private readonly TextBox _alertSoundPath = new() { Width = 280 };
+    private readonly TextBox _alertSoundPath = new() { Width = 275 };
     private readonly TrackBar _alertVolumeTrack = new()
     {
         Minimum = 0,
         Maximum = 100,
         TickFrequency = 10,
-        Width = 220,
+        Width = 215,
         AutoSize = false,
-        Height = 32,
+        Height = 30,
     };
-    private readonly Label _alertVolumeLabel = new() { AutoSize = true, Text = "%80" };
+    private readonly Label _alertVolumeLabel = new() { AutoSize = true, Text = "%80", Margin = new Padding(4, 6, 0, 0) };
+
+    // GM / GA / Event Radarı
+    private readonly TextBox _gmSoundPath = new() { Width = 285 };
+    private readonly TrackBar _gmVolumeTrack = new()
+    {
+        Minimum = 0,
+        Maximum = 100,
+        TickFrequency = 10,
+        Width = 200,
+        AutoSize = false,
+        Height = 30,
+    };
+    private readonly Label _gmVolumeLabel = new() { AutoSize = true, Text = "%100", Margin = new Padding(4, 6, 0, 0) };
+    private readonly TextBox _gmWhitelistBox = new() { Width = 345 };
+    private readonly ListBox _gmWatchList = new() { Width = 235, Height = 102 };
+    private readonly TextBox _gmWatchInput = new() { Width = 175 };
 
     // Party & CMD + Otomatik Res
-    private readonly ListBox _nearbyPlayersList = new() { Width = 245, Height = 195 };
-    private readonly ListBox _partyCmdList = new() { Width = 245, Height = 195 };
-    private readonly ListBox _commandersList = new() { Width = 245, Height = 195 };
+    private readonly Label _partyNearbyHeader = new() { Text = "Çevredeki Oyuncular (0)", AutoSize = true, ForeColor = DarkTheme.GoldTitle, Font = DarkTheme.BoldFont };
+    private readonly ListBox _nearbyPlayersList = new() { Width = 250, Height = 190 };
+    private readonly ListBox _partyCmdList = new() { Width = 250, Height = 190 };
+    private readonly ListBox _commandersList = new() { Width = 250, Height = 190 };
     private readonly TextBox _commanderInput = new() { Width = 220 };
-    private readonly ComboBox _resSkillCombo = new() { Width = 310, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _resSkillCombo = new() { Width = 330, DropDownStyle = ComboBoxStyle.DropDownList };
 
-    // Target support
-    private readonly ListBox _partyList = new() { Width = 240, Height = 185 };
-    private readonly ListBox _targetNearbyList = new() { Width = 240, Height = 185 };
-    private readonly TextBox _targetMasterInput = new() { Width = 220 };
+    // Target Support + Kısayol
+    private readonly Label _targetNearbyHeader = new() { Text = "Çevredeki Oyuncular (0)", AutoSize = true, ForeColor = DarkTheme.GoldTitle, Font = DarkTheme.BoldFont };
+    private readonly ListBox _partyList = new() { Width = 245, Height = 175 };
+    private readonly ListBox _targetNearbyList = new() { Width = 245, Height = 175 };
+    private readonly TextBox _targetMasterInput = new() { Width = 225 };
     private readonly Label _primaryLabel = new() { AutoSize = true };
     private readonly Label _backupLabel = new() { AutoSize = true };
     private readonly Label _activeMasterLabel = new()
@@ -114,15 +140,41 @@ public sealed class MainForm : Form
         AutoSize = true,
         Text = "Son Hedef: -",
     };
+    private readonly Label _hotkeyStatusLabel = new()
+    {
+        AutoSize = true,
+        ForeColor = DarkTheme.TabActiveTop,
+        Font = DarkTheme.BoldFont,
+        Text = "Kısayol: Yok (Sürekli Otomatik)",
+    };
+    private readonly TextBox _hotkeyBox = new()
+    {
+        Width = 155,
+        ReadOnly = true,
+        TextAlign = HorizontalAlignment.Center,
+        Cursor = Cursors.Hand,
+    };
+    private readonly ComboBox _hotkeyModeCombo = new()
+    {
+        Width = 175,
+        DropDownStyle = ComboBoxStyle.DropDownList,
+    };
+    private SroCheckBox? _targetSupportEnabledCheck;
 
     public MainForm()
     {
+        SuspendLayout();
+        DoubleBuffered = true;
         Text = AppTitle;
-        MinimumSize = new Size(980, 720);
-        ClientSize = new Size(980, 720);
+        MinimumSize = new Size(990, 730);
+        ClientSize = new Size(1040, 770);
         BackColor = DarkTheme.Bg;
         ForeColor = DarkTheme.Text;
         Font = DarkTheme.UiFont;
+
+        _appIcon = LoadAppIcon();
+        if (_appIcon != null)
+            Icon = _appIcon;
 
         _protection = new ProtectionController(_game, _settings.Protection, () => _proxy, _soundPlayer, AppendLog);
         _partyCommand = new PartyCommandController(_game, _settings.PartyCommand, () => _proxy, AppendLog);
@@ -130,9 +182,18 @@ public sealed class MainForm : Form
         _targetSupport = new TargetSupportController(_game, _settings.TargetSupport, () => _proxy, AppendLog);
         _targetSupport.StatusChanged += s => RunOnUi(() => RefreshTargetSupportStatus(s));
 
+        _gmRadar = new GmRadarController(
+            _game,
+            _settings.GmRadar,
+            _settings.Protection,
+            _soundPlayer,
+            onAutoStopTargetSupport: StopTargetSupportFromGmRadar,
+            log: AppendLog);
+
         _engine.Log += AppendLog;
         _engine.RunningChanged += running => RunOnUi(() => RefreshBotControls(running));
         _engine.RegisterModule(_protection);
+        _engine.RegisterModule(_gmRadar);
         _engine.RegisterModule(_partyCommand);
         _engine.RegisterModule(_autoRes);
         _engine.RegisterModule(_targetSupport);
@@ -142,7 +203,7 @@ public sealed class MainForm : Form
         _suppressAutoSave = true;
         try
         {
-            var tabs = new DarkTabControl { Dock = DockStyle.Fill };
+            var tabs = new SroTabControl { Dock = DockStyle.Fill };
             tabs.TabPages.Add(BuildLoginTab());
             tabs.TabPages.Add(BuildProtectionTab());
             tabs.TabPages.Add(BuildPartyTab());
@@ -150,16 +211,15 @@ public sealed class MainForm : Form
 
             Controls.Add(tabs);
             Controls.Add(BuildTopControlBar());
-            Controls.Add(_log);
+            Controls.Add(BuildConsolePanel());
 
             DarkTheme.ApplyRecursive(this);
-            DarkTheme.StyleButton(_botStartButton, DarkTheme.SuccessBtn);
-            DarkTheme.StyleButton(_botStopButton, DarkTheme.DangerBtn);
-            DarkTheme.StyleButton(_startButton, DarkTheme.AccentDark);
+            DarkTheme.EnableDoubleBufferRecursive(this);
         }
         finally
         {
             _suppressAutoSave = false;
+            ResumeLayout(true);
         }
 
         _game.CharacterChanged += () => RunOnUi(RefreshCharacter);
@@ -167,6 +227,14 @@ public sealed class MainForm : Form
         _game.SkillsChanged += () => RunOnUi(RefreshResSkillsCombo);
         _game.EntitiesChanged += () => RunOnUi(RefreshNearbyPlayers);
         _game.PartyChanged += () => RunOnUi(RefreshParty);
+
+        Shown += (_, _) =>
+        {
+            string savedClient = _settings.Login.ClientPath;
+            if (!string.IsNullOrWhiteSpace(savedClient) && File.Exists(savedClient))
+                Task.Run(() => EnsureItemDatabaseLoaded(savedClient));
+        };
+
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
             _clientWindow.EnsureVisible();
@@ -180,6 +248,7 @@ public sealed class MainForm : Form
             _clientWindow.EnsureVisible();
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
+            _appIcon?.Dispose();
             _engine.Dispose();
             _soundPlayer.Dispose();
             _portMonitor?.Dispose();
@@ -188,11 +257,23 @@ public sealed class MainForm : Form
             _proxy?.Dispose();
         };
 
+        RefreshGmWatchList();
         RefreshCommandersList();
         RefreshResSkillsCombo();
         RefreshTargetMasters();
+        RefreshNearbyPlayers();
         RefreshTargetSupportStatus(_targetSupport.CurrentStatus);
         RefreshBotControls(_engine.IsRunning);
+    }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED: sekme geçişlerinde sıfır beyaz parlama
+            return cp;
+        }
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -201,11 +282,38 @@ public sealed class MainForm : Form
         DarkTheme.ApplyDarkTitleBar(Handle);
     }
 
+    private static Icon? LoadAppIcon()
+    {
+        try
+        {
+            var asm = Assembly.GetExecutingAssembly();
+            string? resName = asm.GetManifestResourceNames()
+                .FirstOrDefault(n => n.EndsWith("app.ico", StringComparison.OrdinalIgnoreCase));
+            if (resName != null)
+            {
+                using var stream = asm.GetManifestResourceStream(resName);
+                if (stream != null)
+                    return new Icon(stream);
+            }
+        }
+        catch { }
+
+        try
+        {
+            return Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     // ---------------- Sistem Tepsisi ----------------
     private NotifyIcon BuildTrayIcon()
     {
         var menu = new ContextMenuStrip
         {
+            Renderer = new SroMenuRenderer(),
             BackColor = DarkTheme.Surface,
             ForeColor = DarkTheme.Text,
         };
@@ -221,7 +329,7 @@ public sealed class MainForm : Form
 
         var tray = new NotifyIcon
         {
-            Icon = Icon ?? SystemIcons.Application,
+            Icon = _appIcon ?? Icon ?? SystemIcons.Application,
             Text = AppTitle,
             ContextMenuStrip = menu,
             Visible = true,
@@ -236,7 +344,7 @@ public sealed class MainForm : Form
         {
             Hide();
             ShowInTaskbar = false;
-            _trayToggleBot.Text = "Botu Göster";
+            _trayToggleBot.Checked = true;
         }
         else
         {
@@ -245,25 +353,30 @@ public sealed class MainForm : Form
             if (WindowState == FormWindowState.Minimized)
                 WindowState = FormWindowState.Normal;
             Activate();
-            _trayToggleBot.Text = "Botu Gizle";
+            _trayToggleBot.Checked = false;
         }
     }
 
     private void ToggleClientVisibility()
     {
         bool hidden = _clientWindow.Toggle(AppendLog);
-        _trayToggleClient.Text = hidden ? "Client'ı Göster" : "Client'ı Gizle";
+        _trayToggleClient.Checked = hidden;
     }
 
-    // ---------------- Sabit Üst Kontrol Barı ----------------
+    // ---------------- Sabit Üst Kontrol Barı & Alt Konsol ----------------
     private Control BuildTopControlBar()
     {
         var bar = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 48,
+            Height = 46,
             BackColor = DarkTheme.Surface,
-            Padding = new Padding(10, 8, 10, 6),
+            Padding = new Padding(10, 7, 10, 6),
+        };
+        bar.Paint += (_, e) =>
+        {
+            using var pen = new Pen(DarkTheme.Border);
+            e.Graphics.DrawLine(pen, 0, bar.Height - 1, bar.Width, bar.Height - 1);
         };
 
         var row = new FlowLayoutPanel
@@ -271,7 +384,7 @@ public sealed class MainForm : Form
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
-            BackColor = DarkTheme.Surface,
+            BackColor = Color.Transparent,
         };
 
         _saveSettingsButton.Click += (_, _) => SaveSettings(manual: true);
@@ -286,6 +399,25 @@ public sealed class MainForm : Form
         return bar;
     }
 
+    private Control BuildConsolePanel()
+    {
+        var wrap = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 148,
+            BackColor = DarkTheme.Surface,
+            Padding = new Padding(4, 5, 4, 4),
+        };
+        wrap.Paint += (_, e) =>
+        {
+            using var pen = new Pen(DarkTheme.Border);
+            e.Graphics.DrawLine(pen, 0, 0, wrap.Width, 0);
+            e.Graphics.DrawRectangle(pen, 3, 4, wrap.Width - 7, wrap.Height - 8);
+        };
+        wrap.Controls.Add(_log);
+        return wrap;
+    }
+
     private void RefreshBotControls(bool running)
     {
         _botStartButton.Enabled = !running;
@@ -294,23 +426,41 @@ public sealed class MainForm : Form
         _botStatusLabel.ForeColor = running ? DarkTheme.Success : DarkTheme.Danger;
     }
 
-    // ---------------- Giriş ----------------
+    private void StopTargetSupportFromGmRadar()
+    {
+        bool wasEnabledOrRunning = _settings.TargetSupport.Enabled;
+        _settings.TargetSupport.Enabled = false;
+        _targetSupport.Stop();
+
+        RunOnUi(() =>
+        {
+            _suppressAutoSave = true;
+            try
+            {
+                if (_targetSupportEnabledCheck != null)
+                    _targetSupportEnabledCheck.Checked = false;
+            }
+            finally
+            {
+                _suppressAutoSave = false;
+            }
+            RefreshTargetSupportStatus(_targetSupport.CurrentStatus);
+        });
+
+        if (wasEnabledOrRunning)
+            AppendLog("[ALARM] GM/Yetkili algılandığı için Target Support otomatik durduruldu!");
+    }
+
+    // ---------------- Giriş Sekmesi ----------------
     private TabPage BuildLoginTab()
     {
-        var page = new TabPage("Giriş") { Padding = new Padding(12) };
-        var outer = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = true,
-            AutoScroll = true,
-            BackColor = DarkTheme.Bg,
-        };
+        var page = new SroTabPage("Giriş");
+        var outer = NewStoneWrapFlow();
 
         var l = _settings.Login;
         _clientPath.Text = l.ClientPath;
         _clientPath.TextChanged += (_, _) => { l.ClientPath = _clientPath.Text.Trim(); AutoSaveSettings(); };
-        var browse = new Button { Text = "Seç...", AutoSize = true };
+        var browse = new SroButton { Text = "Seç...", AutoSize = true };
         browse.Click += (_, _) =>
         {
             using var dlg = new OpenFileDialog { Filter = "sro_client.exe|sro_client.exe|Exe|*.exe" };
@@ -319,6 +469,7 @@ public sealed class MainForm : Form
                 _clientPath.Text = dlg.FileName;
                 l.ClientPath = dlg.FileName;
                 AutoSaveSettings();
+                Task.Run(() => EnsureItemDatabaseLoaded(dlg.FileName));
             }
         };
 
@@ -332,33 +483,33 @@ public sealed class MainForm : Form
         _portProxyListen.Text = l.PortProxyListenAddress;
         _portProxyListen.TextChanged += (_, _) => { l.PortProxyListenAddress = _portProxyListen.Text.Trim(); AutoSaveSettings(); };
 
-        var connBox = Card("Client & Proxy Bağlantısı", 520, 320);
+        var connBox = Card("Client & Proxy Bağlantısı", 565, 330);
         var cf = NewCardFlow();
-        cf.Controls.Add(Row(Lbl("SRO Client:"), _clientPath, browse));
-        cf.Controls.Add(Row(
+        cf.Controls.Add(StripRow(Lbl("SRO Client:"), _clientPath, browse));
+        cf.Controls.Add(StripRow(
             Lbl("Gateway IP:"), _gatewayHost,
             Lbl("Port:"), Number(() => l.GatewayPort, 1, 65535, v => l.GatewayPort = v),
             Lbl("Argüman:"), _clientArgs));
-        cf.Controls.Add(Row(
+        cf.Controls.Add(StripRow(
             Lbl("Domain:"), _gatewayDomain,
             Check("hosts yönlendir", () => l.UseHostsRedirect, v => l.UseHostsRedirect = v)));
-        cf.Controls.Add(Row(
+        cf.Controls.Add(StripRow(
             Check("netsh portproxy", () => l.UsePortProxy, v => l.UsePortProxy = v),
             Lbl("Listen IP:"), _portProxyListen));
-        cf.Controls.Add(Row(
-            Check("Paketleri kaydet (logs)", () => l.LogPackets, v => l.LogPackets = v),
+        cf.Controls.Add(StripRow(
             Check("Port izle (SYN/TCP)", () => l.MonitorClientPorts, v => l.MonitorClientPorts = v)));
-        cf.Controls.Add(Row(_startButton, _status));
-        connBox.Controls.Add(cf);
 
-        var charBox = Card("Karakter Durumu", 400, 320);
+        cf.Controls.Add(Row(_startButton, _status));
+        connBox.ContentPanel.Controls.Add(cf);
+
+        var charBox = Card("Karakter Durumu", 415, 330);
         var chf = NewCardFlow();
-        chf.Controls.Add(_nick);
-        chf.Controls.Add(_level);
+        chf.Controls.Add(StripRow(_nick));
+        chf.Controls.Add(StripRow(_level));
         chf.Controls.Add(_hpBar);
         chf.Controls.Add(_mpBar);
-        chf.Controls.Add(_badStatusLabel);
-        charBox.Controls.Add(chf);
+        chf.Controls.Add(StripRow(_badStatusLabel));
+        charBox.ContentPanel.Controls.Add(chf);
 
         outer.Controls.Add(connBox);
         outer.Controls.Add(charBox);
@@ -383,6 +534,7 @@ public sealed class MainForm : Form
 
         _engine.OnAgentDisconnected();
         _protection.ResetCooldowns();
+        _gmRadar.ResetCooldowns();
         _game.InGame = false;
         _loadedProfileChar = null;
         _portMonitor?.Dispose();
@@ -399,16 +551,12 @@ public sealed class MainForm : Form
         int localGatewayPort = l.UsePortProxy ? l.LocalGatewayPort : l.GatewayPort;
         string? redirectedDomain = l.UseHostsRedirect ? l.GatewayDomain : null;
 
+        // Disk log kaydı kapalıdır: tüm loglar yalnızca arayüz altındaki konsol penceresinde gösterilir.
         _proxy = new BotProxy(l.GatewayHost, l.GatewayPort, localGatewayPort, l.LocalAgentPort, redirectedDomain)
         {
             AgentPacketHandler = agentHandler.Handle,
         };
         _proxy.Log += AppendLog;
-        if (l.LogPackets)
-        {
-            _proxy.PacketLogger = new PacketLogger(Path.Combine(AppContext.BaseDirectory, "logs"));
-            AppendLog($"Paket kaydı: {_proxy.PacketLogger.FilePath}");
-        }
         _proxy.AgentConnected += () =>
         {
             _engine.OnAgentConnected();
@@ -419,6 +567,7 @@ public sealed class MainForm : Form
             _game.InGame = false;
             _engine.OnAgentDisconnected();
             _protection.ResetCooldowns();
+            _gmRadar.ResetCooldowns();
             agentHandler.Reset();
             RunOnUi(() => SetConnectionStatus("Durum: Bağlantı koptu", DarkTheme.Danger));
         };
@@ -492,7 +641,7 @@ public sealed class MainForm : Form
 
                 int pid = ClientLauncher.Launch(l.ClientPath, l.ClientArguments, AppendLog);
                 _clientWindow.SetClientPid(pid);
-                RunOnUi(() => _trayToggleClient.Text = "Client'ı Gizle");
+                RunOnUi(() => _trayToggleClient.Checked = false);
                 _portMonitor?.StartPidMonitor(pid);
                 AppendLog($"Client açıldı (pid {pid}). Oyunda ID/PW ile giriş yap.");
                 RunOnUi(() => SetConnectionStatus("Durum: Client açık, giriş bekleniyor", DarkTheme.Warning));
@@ -515,8 +664,32 @@ public sealed class MainForm : Form
         _status.ForeColor = color;
     }
 
-    private void AppendLog(string message) =>
-        RunOnUi(() => _log.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}"));
+    private void AppendLog(string message) => RunOnUi(() =>
+    {
+        if (_log.IsDisposed) return;
+
+        if (_log.TextLength > 60_000)
+        {
+            _log.ReadOnly = false;
+            _log.Select(0, 20_000);
+            _log.SelectedText = "";
+            _log.ReadOnly = true;
+        }
+
+        bool isAlarm = message.Contains("[ALARM]", StringComparison.OrdinalIgnoreCase);
+        bool isWarning = !isAlarm && (message.Contains("[Uyarı]", StringComparison.OrdinalIgnoreCase) ||
+                                      message.StartsWith("Uyarı:", StringComparison.OrdinalIgnoreCase));
+
+        string line = $"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}";
+        _log.SelectionStart = _log.TextLength;
+        _log.SelectionLength = 0;
+        _log.SelectionColor = isAlarm ? DarkTheme.AlarmRed : (isWarning ? DarkTheme.Warning : DarkTheme.Text);
+        _log.SelectionFont = isAlarm ? DarkTheme.MonoBoldFont : DarkTheme.MonoFont;
+        _log.AppendText(line);
+        _log.SelectionColor = DarkTheme.Text;
+        _log.SelectionFont = DarkTheme.MonoFont;
+        _log.ScrollToCaret();
+    });
 
     private void RefreshCharacter()
     {
@@ -534,10 +707,8 @@ public sealed class MainForm : Form
         _level.Text = $"Level: {(me.Level == 0 ? "-" : me.Level.ToString())}";
         _hpBar.OverlayText = $"HP: {me.Hp}/{me.MaxHp} (%{me.HpPercent})";
         _hpBar.Value = Math.Clamp(me.HpPercent, 0, 100);
-        _hpBar.Invalidate();
         _mpBar.OverlayText = $"MP: {me.Mp}/{me.MaxMp} (%{me.MpPercent})";
         _mpBar.Value = Math.Clamp(me.MpPercent, 0, 100);
-        _mpBar.Invalidate();
         _badStatusLabel.Text = me.HasBadStatus ? $"Durum Efekti: Debuff (0x{me.BadStatus:X})" : "Durum Efekti: Temiz";
         _badStatusLabel.ForeColor = me.HasBadStatus ? DarkTheme.Warning : DarkTheme.Muted;
     }
@@ -578,10 +749,18 @@ public sealed class MainForm : Form
             _alertVolumeTrack.Value = vol;
             _alertVolumeLabel.Text = $"%{vol}";
 
+            _gmSoundPath.Text = _settings.GmRadar.AlarmSoundPath;
+            int gmVol = Math.Clamp(_settings.GmRadar.AlarmVolumePercent, 0, 100);
+            _gmVolumeTrack.Value = gmVol;
+            _gmVolumeLabel.Text = $"%{gmVol}";
+            _gmWhitelistBox.Text = _settings.GmRadar.WhitelistCsv;
+
+            RefreshHotkeyUi();
+            RefreshGmWatchList();
             RefreshCommandersList();
             RefreshResSkillsCombo();
             RefreshTargetMasters();
-            _targetSupport.RefreshMasterState();
+            _targetSupport.NotifyHotkeyConfigChanged();
         }
         finally
         {
@@ -614,55 +793,49 @@ public sealed class MainForm : Form
         }
     }
 
-    // ---------------- Koruma ----------------
+    // ---------------- Koruma & GM Radarı Sekmesi ----------------
     private TabPage BuildProtectionTab()
     {
         var p = _settings.Protection;
-        var page = new TabPage("Koruma") { Padding = new Padding(12) };
-        var outer = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = true,
-            AutoScroll = true,
-            BackColor = DarkTheme.Bg,
-        };
+        var g = _settings.GmRadar;
+        var page = new SroTabPage("Koruma");
+        var outer = NewStoneWrapFlow();
 
-        var potBox = Card("Otomatik Pot, Pill & Gecikme (mBot)", 475, 360);
+        var potBox = Card("Otomatik Pot, Pill & Gecikme (mBot)", 505, 315);
         var pf = NewCardFlow();
-        pf.Controls.Add(Row(
+        pf.Controls.Add(StripRow(
             Check("HP pot kullan, HP % altında:", () => p.UseHpPotion, v => p.UseHpPotion = v),
             Number(() => p.HpPotionPercent, 1, 99, v => p.HpPotionPercent = v)));
-        pf.Controls.Add(Row(
+        pf.Controls.Add(StripRow(
             Check("MP pot kullan, MP % altında:", () => p.UseMpPotion, v => p.UseMpPotion = v),
             Number(() => p.MpPotionPercent, 1, 99, v => p.MpPotionPercent = v)));
-        pf.Controls.Add(Row(
+        pf.Controls.Add(StripRow(
             Check("Vigor kullan, HP %:", () => p.UseVigorPotion, v => p.UseVigorPotion = v),
             Number(() => p.VigorHpPercent, 1, 99, v => p.VigorHpPercent = v),
             Lbl("MP %:"),
             Number(() => p.VigorMpPercent, 1, 99, v => p.VigorMpPercent = v)));
-        pf.Controls.Add(Row(
+        pf.Controls.Add(StripRow(
             Check("Universal pill kullan", () => p.UseUniversalPill, v => p.UseUniversalPill = v),
             Check("Purification pill kullan", () => p.UsePurificationPill, v => p.UsePurificationPill = v)));
-        pf.Controls.Add(Row(
+        pf.Controls.Add(StripRow(
             Lbl("Pot bekleme süresi (ms):"),
             Number(() => p.PotionCooldownMs, 100, 10000, v => p.PotionCooldownMs = v)));
-        pf.Controls.Add(Row(
-            Lbl("Kullanım gecikmesi (ms):"),
+        pf.Controls.Add(StripRow(
+            Lbl("Gecikme (ms):"),
             Number(() => p.UseDelayMs, 0, 5000, v => p.UseDelayMs = v),
             Lbl("+ Rastgele sapma (ms):"),
             Number(() => p.UseDelayJitterMs, 0, 2000, v => p.UseDelayJitterMs = v)));
         pf.Controls.Add(_protectionInventory);
-        potBox.Controls.Add(pf);
+        potBox.ContentPanel.Controls.Add(pf);
 
-        var alertBox = Card("Oyuncu Saldırı Sesli Uyarısı (PvP)", 445, 360);
+        var alertBox = Card("Oyuncu Saldırı Sesli Uyarısı (PvP)", 470, 315);
         var af = NewCardFlow();
-        af.Controls.Add(Check("Oyuncu saldırısında sesli uyar (Mob yoksay)", () => p.AlertOnPlayerAttack, v => p.AlertOnPlayerAttack = v));
+        af.Controls.Add(StripRow(Check("Oyuncu saldırısında sesli uyar (Mob yoksay)", () => p.AlertOnPlayerAttack, v => p.AlertOnPlayerAttack = v)));
 
         _alertSoundPath.Text = p.PlayerAttackSoundPath;
         _alertSoundPath.TextChanged += (_, _) => { p.PlayerAttackSoundPath = _alertSoundPath.Text.Trim(); AutoSaveSettings(); };
 
-        var browseSound = new Button { Text = "Gözat...", AutoSize = true };
+        var browseSound = new SroButton { Text = "Gözat...", AutoSize = true };
         browseSound.Click += (_, _) =>
         {
             using var dlg = new OpenFileDialog
@@ -677,7 +850,7 @@ public sealed class MainForm : Form
             }
         };
         af.Controls.Add(Lbl("Ses dosyası (.wav / .mp3):"));
-        af.Controls.Add(Row(_alertSoundPath, browseSound));
+        af.Controls.Add(StripRow(_alertSoundPath, browseSound));
 
         int initVol = Math.Clamp(p.AlertVolumePercent, 0, 100);
         _alertVolumeTrack.Value = initVol;
@@ -690,14 +863,14 @@ public sealed class MainForm : Form
             AutoSaveSettings();
         };
 
-        var testSound = new Button { Text = "Sesi Test Et", AutoSize = true };
+        var testSound = new SroButton { Text = "Sesi Test Et", AutoSize = true };
         testSound.Click += (_, _) =>
         {
             _soundPlayer.Play(p.PlayerAttackSoundPath, p.AlertVolumePercent);
             AppendLog($"Ses testi çalındı (seviye %{p.AlertVolumePercent}).");
         };
 
-        af.Controls.Add(Row(Lbl("Ses Seviyesi:"), _alertVolumeTrack, _alertVolumeLabel));
+        af.Controls.Add(StripRow(Lbl("Ses Seviyesi:"), _alertVolumeTrack, _alertVolumeLabel));
         af.Controls.Add(Row(testSound));
         af.Controls.Add(new Label
         {
@@ -705,12 +878,134 @@ public sealed class MainForm : Form
             ForeColor = DarkTheme.Muted,
             Text = "Dosya seçilmezse Windows sistem uyarı sesi çalar.\nParti içi buff/heal işlemleri uyarı tetiklemez.",
         });
-        alertBox.Controls.Add(af);
+        alertBox.ContentPanel.Controls.Add(af);
+
+        // GM / GA / Event Erken Uyarı Radarı Kartı
+        var gmBox = Card("GM / GA / Event Erken Uyarı Radarı (0x3015 / 0x3019)", 987, 275);
+        var gmRow = new SroFlowPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            BackColor = DarkTheme.Surface,
+        };
+
+        var gmLeft = new SroFlowPanel
+        {
+            AutoSize = true,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            BackColor = DarkTheme.Surface,
+            Margin = new Padding(0, 0, 16, 0),
+        };
+        gmLeft.Controls.Add(StripRow(
+            Check("GM / GA / Event / Admin / Support Radarını Aç", () => g.Enabled, v => g.Enabled = v)));
+        gmLeft.Controls.Add(StripRow(
+            Check("GM/Yetkili görünce Target Support'u otomatik durdur", () => g.StopTargetSupportOnGm, v => g.StopTargetSupportOnGm = v)));
+
+        _gmSoundPath.Text = g.AlarmSoundPath;
+        _gmSoundPath.TextChanged += (_, _) => { g.AlarmSoundPath = _gmSoundPath.Text.Trim(); AutoSaveSettings(); };
+
+        var browseGmSound = new SroButton { Text = "Gözat...", AutoSize = true };
+        browseGmSound.Click += (_, _) =>
+        {
+            using var dlg = new OpenFileDialog
+            {
+                Filter = "Ses Dosyaları (*.wav;*.mp3)|*.wav;*.mp3|WAV|*.wav|MP3|*.mp3|Tüm Dosyalar|*.*",
+            };
+            if (dlg.ShowDialog(this) == DialogResult.OK)
+            {
+                _gmSoundPath.Text = dlg.FileName;
+                g.AlarmSoundPath = dlg.FileName;
+                AutoSaveSettings();
+            }
+        };
+
+        int initGmVol = Math.Clamp(g.AlarmVolumePercent, 0, 100);
+        _gmVolumeTrack.Value = initGmVol;
+        _gmVolumeLabel.Text = $"%{initGmVol}";
+        _gmVolumeTrack.ValueChanged += (_, _) =>
+        {
+            _gmVolumeLabel.Text = $"%{_gmVolumeTrack.Value}";
+            if (_suppressAutoSave) return;
+            g.AlarmVolumePercent = _gmVolumeTrack.Value;
+            AutoSaveSettings();
+        };
+
+        var testGmSound = new SroButton { Text = "Alarmı Test Et", AutoSize = true, AccentIndicator = DarkTheme.Danger };
+        testGmSound.Click += (_, _) =>
+        {
+            string soundPath = !string.IsNullOrWhiteSpace(g.AlarmSoundPath) ? g.AlarmSoundPath : p.PlayerAttackSoundPath;
+            _soundPlayer.Play(soundPath, g.AlarmVolumePercent);
+            AppendLog("[ALARM] Alana Yetkili/GM girdi: [TEST_GM] (Alarm Testi)");
+        };
+
+        _gmWhitelistBox.Text = g.WhitelistCsv;
+        _gmWhitelistBox.TextChanged += (_, _) => { g.WhitelistCsv = _gmWhitelistBox.Text.Trim(); AutoSaveSettings(); };
+
+        gmLeft.Controls.Add(StripRow(Lbl("Alarm Sesi:"), _gmSoundPath, browseGmSound));
+        gmLeft.Controls.Add(StripRow(Lbl("Ses:"), _gmVolumeTrack, _gmVolumeLabel, testGmSound));
+        gmLeft.Controls.Add(StripRow(Lbl("Yoksayılacak İsimler (Whitelist):"), _gmWhitelistBox));
+
+        var gmRight = new SroFlowPanel
+        {
+            AutoSize = true,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            BackColor = DarkTheme.Surface,
+        };
+        var addGmWatchBtn = new SroButton { Text = "Ekle", AutoSize = true };
+        addGmWatchBtn.Click += (_, _) =>
+        {
+            string nick = _gmWatchInput.Text.Trim();
+            if (nick.Length == 0) return;
+            if (g.AddWatchName(nick))
+            {
+                RefreshGmWatchList();
+                AutoSaveSettings();
+                AppendLog($"GM/Yetkili izleme listesine eklendi: {nick}");
+            }
+            _gmWatchInput.Text = "";
+        };
+        var removeGmWatchBtn = new SroButton { Text = "Kaldır", AutoSize = true };
+        removeGmWatchBtn.Click += (_, _) =>
+        {
+            if (_gmWatchList.SelectedItem is string sel && g.RemoveWatchName(sel))
+            {
+                RefreshGmWatchList();
+                AutoSaveSettings();
+                AppendLog($"GM/Yetkili izleme listesinden kaldırıldı: {sel}");
+            }
+        };
+
+        gmRight.Controls.Add(new Label { Text = "GM/Yetkili İzleme Listesi (Elle Nick Ekle):", AutoSize = true, ForeColor = DarkTheme.GoldTitle, Font = DarkTheme.BoldFont });
+        gmRight.Controls.Add(_gmWatchList);
+        gmRight.Controls.Add(Row(_gmWatchInput, addGmWatchBtn, removeGmWatchBtn));
+
+        gmRow.Controls.Add(gmLeft);
+        gmRow.Controls.Add(gmRight);
+        gmBox.ContentPanel.Controls.Add(gmRow);
 
         outer.Controls.Add(potBox);
         outer.Controls.Add(alertBox);
+        outer.Controls.Add(gmBox);
         page.Controls.Add(outer);
         return page;
+    }
+
+    private void RefreshGmWatchList()
+    {
+        _gmWatchList.BeginUpdate();
+        try
+        {
+            _gmWatchList.Items.Clear();
+            foreach (var name in _settings.GmRadar.WatchList)
+                _gmWatchList.Items.Add(name);
+        }
+        finally
+        {
+            _gmWatchList.EndUpdate();
+        }
     }
 
     private void EnsureItemDatabaseLoaded(string clientPath)
@@ -728,7 +1023,11 @@ public sealed class MainForm : Form
         {
             _itemDb = ItemDatabase.LoadFromMediaPk2(mediaPath);
             _itemDbPath = mediaPath;
-            AppendLog($"Media.pk2 yüklendi ({_itemDb.Count} eşya, {_itemDb.CharacterCount} karakter/mob, {_itemDb.ResSkillCount} Res skili).");
+            var catalogRes = _itemDb.GetCatalogResSkills();
+            _game.SetCatalogResSkills(catalogRes);
+            AppendLog($"Media.pk2 yüklendi ({_itemDb.Count} eşya, {_itemDb.CharacterCount} karakter/mob, {_itemDb.ResSkillCount} Res skili, skilldata: {_itemDb.SkillFilesParsed}/{_itemDb.SkillFilesFound}).");
+            if (_itemDb.ResSkillCount == 0 && _itemDb.SkillFilesFound > 0)
+                AppendLog("Bilgi: Media.pk2 içindeki skilldata_*enc.txt şifreliyse, oyunda Godly Rebirth Art / Reverse Immolation skilini 1 kez kullandığınızda ID otomatik algılanıp listeye eklenir.");
         }
         catch (Exception ex)
         {
@@ -747,12 +1046,12 @@ public sealed class MainForm : Form
         _protectionInventory.Text = $"Envanter (slot): HP:{hp} | MP:{mp} | Vigor:{vigor} | Uni:{uni} | Puri:{puri} | Return:{ret}";
     }
 
-    // ---------------- Party & CMD + Otomatik Res ----------------
+    // ---------------- Party & CMD + Otomatik Res Sekmesi ----------------
     private TabPage BuildPartyTab()
     {
         var c = _settings.PartyCommand;
-        var page = new TabPage("Party & CMD") { Padding = new Padding(12) };
-        var flow = NewFlow();
+        var page = new SroTabPage("Party & CMD");
+        var flow = NewStoneFlow();
 
         _nearbyPlayersList.SelectedIndexChanged += (_, _) =>
         {
@@ -766,10 +1065,10 @@ public sealed class MainForm : Form
         };
         _partyCmdList.DoubleClick += (_, _) => AddCommanderFromName(_partyCmdList.SelectedItem as string);
 
-        var addBtn = new Button { Text = "Komutan Ekle", AutoSize = true };
+        var addBtn = new SroButton { Text = "Komutan Ekle", AutoSize = true };
         addBtn.Click += (_, _) => AddCommanderFromName(_commanderInput.Text);
 
-        var removeBtn = new Button { Text = "Kaldır", AutoSize = true };
+        var removeBtn = new SroButton { Text = "Kaldır", AutoSize = true };
         removeBtn.Click += (_, _) =>
         {
             if (_commandersList.SelectedItem is string selected && c.RemoveCommander(selected))
@@ -780,8 +1079,7 @@ public sealed class MainForm : Form
             }
         };
 
-        var traceBtn = new Button { Text = "Peşine Takıl (Trace)", AutoSize = true };
-        DarkTheme.StyleButton(traceBtn, DarkTheme.AccentDark);
+        var traceBtn = new SroButton { Text = "Peşine Takıl (Trace)", AutoSize = true, AccentIndicator = DarkTheme.TabActiveTop };
         traceBtn.Click += (_, _) =>
         {
             string? selected = SelectedPartyOrNearbyPlayer();
@@ -793,47 +1091,51 @@ public sealed class MainForm : Form
             _partyCommand.TracePlayerByName(selected);
         };
 
-        var stopTraceBtn = new Button { Text = "Takibi Bırak", AutoSize = true };
-        DarkTheme.StyleButton(stopTraceBtn, DarkTheme.DangerBtn);
+        var stopTraceBtn = new SroButton { Text = "Takibi Bırak", AutoSize = true, AccentIndicator = DarkTheme.Danger };
         stopTraceBtn.Click += (_, _) => _partyCommand.StopManualTrace();
 
-        flow.Controls.Add(Row(
+        var cmdBox = Card("Party & Sohbet Komutları (CMD)", 980, 345);
+        var cf = NewCardFlow();
+        cf.Controls.Add(StripRow(
             Check("CMD sistemini aç (Genel, PM, Parti, Guild)", () => c.Enabled, v => c.Enabled = v),
             Lbl("Menzil (m):"), Number(() => c.MaxRange, 10, 5000, v => c.MaxRange = v)));
 
-        flow.Controls.Add(Row(
+        cf.Controls.Add(StripRow(
             Check("trace", () => c.AllowTrace, v => c.AllowTrace = v),
             Check("move", () => c.AllowMove, v => c.AllowMove = v),
             Check("stop", () => c.AllowStop, v => c.AllowStop = v),
             Check("sit", () => c.AllowSit, v => c.AllowSit = v),
             Check("return (Return Scroll)", () => c.AllowReturn, v => c.AllowReturn = v)));
 
-        flow.Controls.Add(Row(
-            Column("Çevredeki Oyuncular (Görünmez Dahil):", _nearbyPlayersList),
+        cf.Controls.Add(Row(
+            Column(_partyNearbyHeader, _nearbyPlayersList),
             Column("Parti Üyeleri:", _partyCmdList),
             Column("CMD Komutanları:", _commandersList)));
 
-        flow.Controls.Add(Row(
+        cf.Controls.Add(StripRow(
             Lbl("Nick:"), _commanderInput, addBtn, removeBtn, traceBtn, stopTraceBtn));
+        cmdBox.ContentPanel.Controls.Add(cf);
 
-        var resBox = Card("Otomatik Res (Force / Cleric — Bot Aktifken)", 915, 95);
+        var resBox = Card("Otomatik Res (Force / Cleric — Bot Aktifken)", 980, 100);
         var rf = NewCardFlow();
         _resSkillCombo.SelectedIndexChanged += (_, _) =>
         {
             if (_suppressAutoSave) return;
-            if (_resSkillCombo.SelectedItem is SkillInfo skill)
+            if (_resSkillCombo.SelectedItem is ResSkillChoice choice)
             {
-                c.SelectedResSkillId = skill.Id;
+                c.SelectedResSkillId = choice.Skill.Id;
                 AutoSaveSettings();
+                AppendLog($"[Otomatik Res] Seçili Res skili: {choice.Label}");
             }
         };
-        rf.Controls.Add(Row(
+        rf.Controls.Add(StripRow(
             Check("Otomatik Res (Parti Üyelerini Canlandır)", () => c.AutoResEnabled, v => c.AutoResEnabled = v),
             Lbl("Res Skili:"), _resSkillCombo,
             Lbl("Menzil (m):"), Number(() => c.ResRangeMeters, 5, 80, v => c.ResRangeMeters = v)));
-        resBox.Controls.Add(rf);
-        flow.Controls.Add(resBox);
+        resBox.ContentPanel.Controls.Add(rf);
 
+        flow.Controls.Add(cmdBox);
+        flow.Controls.Add(resBox);
         page.Controls.Add(flow);
         return page;
     }
@@ -847,27 +1149,56 @@ public sealed class MainForm : Form
         return null;
     }
 
+    private sealed record ResSkillChoice(SkillInfo Skill, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
     private void RefreshResSkillsCombo()
     {
         var learned = _game.GetLearnedResSkillsSnapshot();
+        var catalog = _game.GetCatalogResSkillsSnapshot();
+        var choices = new List<ResSkillChoice>();
+        var addedIds = new HashSet<uint>();
+
+        foreach (var s in learned)
+        {
+            if (addedIds.Add(s.Id))
+                choices.Add(new ResSkillChoice(s, $"[Açık] {s.DisplayName}"));
+        }
+
+        foreach (var s in catalog)
+        {
+            if (addedIds.Add(s.Id))
+                choices.Add(new ResSkillChoice(s, $"[Sunucu] {s.DisplayName}"));
+        }
+
+        uint savedId = _settings.PartyCommand.SelectedResSkillId;
+        if (savedId != 0 && addedIds.Add(savedId))
+        {
+            var savedSkill = new SkillInfo(savedId, $"RES_{savedId}", 4000, IsResSkill: true, IsGroupRes: false, LocalizedName: "Kayıtlı Res Skili");
+            choices.Insert(0, new ResSkillChoice(savedSkill, $"[Kayıtlı] {savedSkill.DisplayName}"));
+        }
+
         bool prevSuppress = _suppressAutoSave;
         _suppressAutoSave = true;
         try
         {
             _resSkillCombo.Items.Clear();
-            if (learned.Count == 0)
+            if (choices.Count == 0)
             {
-                _resSkillCombo.Items.Add("(Açık Res skili bulunamadı)");
+                _resSkillCombo.Items.Add("(Media.pk2 bekleniyor / Oyunda Res atınca algılanır)");
                 _resSkillCombo.SelectedIndex = 0;
                 return;
             }
 
-            foreach (var s in learned)
-                _resSkillCombo.Items.Add(s);
+            foreach (var item in choices)
+                _resSkillCombo.Items.Add(item);
 
-            uint savedId = _settings.PartyCommand.SelectedResSkillId;
-            int idx = learned.FindIndex(s => s.Id == savedId);
-            _resSkillCombo.SelectedIndex = idx >= 0 ? idx : learned.Count - 1;
+            int idx = choices.FindIndex(x => x.Skill.Id == savedId);
+            if (idx < 0)
+                idx = learned.Count > 0 ? learned.Count - 1 : 0;
+            _resSkillCombo.SelectedIndex = idx;
         }
         finally
         {
@@ -893,6 +1224,10 @@ public sealed class MainForm : Form
         var selectedCmd = _nearbyPlayersList.SelectedItem as string;
         var selectedTarget = _targetNearbyList.SelectedItem as string;
         var players = _game.GetPlayersSnapshot();
+
+        string headerText = $"Çevredeki Oyuncular ({players.Count})";
+        _partyNearbyHeader.Text = headerText;
+        _targetNearbyHeader.Text = headerText;
 
         void Fill(ListBox lb, string? prev)
         {
@@ -931,12 +1266,12 @@ public sealed class MainForm : Form
         }
     }
 
-    // ---------------- Target Support ----------------
+    // ---------------- Target Support + Kısayol Sekmesi ----------------
     private TabPage BuildTargetSupportTab()
     {
         var t = _settings.TargetSupport;
-        var page = new TabPage("Target Support") { Padding = new Padding(12) };
-        var flow = NewFlow();
+        var page = new SroTabPage("Target Support");
+        var flow = NewStoneFlow();
 
         _partyList.SelectedIndexChanged += (_, _) =>
         {
@@ -947,7 +1282,7 @@ public sealed class MainForm : Form
             if (_targetNearbyList.SelectedItem is string n) _targetMasterInput.Text = n;
         };
 
-        var setPrimary = new Button { Text = "1. Master Yap", AutoSize = true };
+        var setPrimary = new SroButton { Text = "1. Master Yap", AutoSize = true };
         setPrimary.Click += (_, _) =>
         {
             string n = SelectedTargetCandidate();
@@ -957,7 +1292,7 @@ public sealed class MainForm : Form
             _targetSupport.RefreshMasterState();
             AutoSaveSettings();
         };
-        var setBackup = new Button { Text = "2. (Yedek) Master Yap", AutoSize = true };
+        var setBackup = new SroButton { Text = "2. (Yedek) Master Yap", AutoSize = true };
         setBackup.Click += (_, _) =>
         {
             string n = SelectedTargetCandidate();
@@ -967,7 +1302,7 @@ public sealed class MainForm : Form
             _targetSupport.RefreshMasterState();
             AutoSaveSettings();
         };
-        var clear = new Button { Text = "Temizle", AutoSize = true };
+        var clear = new SroButton { Text = "Temizle", AutoSize = true };
         clear.Click += (_, _) =>
         {
             t.PrimaryMaster = "";
@@ -978,41 +1313,156 @@ public sealed class MainForm : Form
             AutoSaveSettings();
         };
 
-        var delayBox = Card("Hedefleme & mBot Gecikme Ayarları", 915, 115);
+        // Kısayol yakalama kutusu (klavye kombinasyonu + fare yan/orta tuşları)
+        _hotkeyBox.Enter += (_, _) => _hotkeyBox.BackColor = Color.FromArgb(0x20, 0x35, 0x4A);
+        _hotkeyBox.Leave += (_, _) => _hotkeyBox.BackColor = DarkTheme.Input;
+        _hotkeyBox.KeyDown += (_, e) =>
+        {
+            e.SuppressKeyPress = true;
+            e.Handled = true;
+            if (e.KeyCode is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.LControlKey or Keys.RControlKey or Keys.LShiftKey or Keys.RShiftKey or Keys.LMenu or Keys.RMenu)
+                return;
+
+            if (e.KeyCode == Keys.Escape)
+            {
+                SetTargetHotkey("");
+                return;
+            }
+
+            string spec = FormatKeyEvent(e);
+            if (GlobalHotkeyMonitor.TryParse(spec, out var parsed))
+                SetTargetHotkey(parsed.DisplayText);
+        };
+        _hotkeyBox.MouseDown += (_, e) =>
+        {
+            _hotkeyBox.Focus();
+            string? mouseKey = e.Button switch
+            {
+                MouseButtons.XButton1 => "XButton1",
+                MouseButtons.XButton2 => "XButton2",
+                MouseButtons.Middle => "MButton",
+                _ => null,
+            };
+            if (mouseKey == null) return;
+
+            var mods = Control.ModifierKeys;
+            var parts = new List<string>(4);
+            if ((mods & Keys.Control) != 0) parts.Add("Ctrl");
+            if ((mods & Keys.Alt) != 0) parts.Add("Alt");
+            if ((mods & Keys.Shift) != 0) parts.Add("Shift");
+            parts.Add(mouseKey);
+            SetTargetHotkey(string.Join("+", parts));
+        };
+
+        _hotkeyModeCombo.Items.Clear();
+        _hotkeyModeCombo.Items.Add("Basılı Tut (Hold)");
+        _hotkeyModeCombo.Items.Add("Aç / Kapa (Toggle)");
+        _hotkeyModeCombo.Items.Add("Tek Basışta Kilitle (Press)");
+        _hotkeyModeCombo.SelectedIndexChanged += (_, _) =>
+        {
+            if (_suppressAutoSave) return;
+            t.HotkeyMode = _hotkeyModeCombo.SelectedIndex switch
+            {
+                1 => "Toggle",
+                2 => "Press",
+                _ => "Hold",
+            };
+            _targetSupport.NotifyHotkeyConfigChanged();
+            AutoSaveSettings();
+        };
+
+        var clearHotkeyBtn = new SroButton { Text = "Tuşu Temizle", AutoSize = true };
+        clearHotkeyBtn.Click += (_, _) => SetTargetHotkey("");
+
+        RefreshHotkeyUi();
+
+        var delayBox = Card("Hedefleme, mBot Gecikme & Kısayol Tuşu Ayarları", 980, 170);
         var df = NewCardFlow();
-        df.Controls.Add(Row(
-            Check("Target Support aç", () => t.Enabled, v => { t.Enabled = v; _targetSupport.RefreshMasterState(); }),
+        _targetSupportEnabledCheck = Check("Target Support aç", () => t.Enabled, v => { t.Enabled = v; _targetSupport.RefreshMasterState(); });
+        df.Controls.Add(StripRow(
+            _targetSupportEnabledCheck,
             Check("Sadece Oyuncu Hedeflerini Al (Mob Yoksay)", () => t.PlayersOnly, v => t.PlayersOnly = v),
             Check("1. Master canlanınca geri dön", () => t.ReturnToPrimaryWhenAlive, v => { t.ReturnToPrimaryWhenAlive = v; _targetSupport.RefreshMasterState(); })));
-        df.Controls.Add(Row(
+        df.Controls.Add(StripRow(
             Lbl("Hedef Alma Gecikmesi Min (ms):"), Number(() => t.MinDelayMs, 0, 5000, v => t.MinDelayMs = v),
             Lbl("Max (ms):"), Number(() => t.MaxDelayMs, 0, 5000, v => t.MaxDelayMs = v),
             Lbl("Değiştirme Soğuma (ms):"), Number(() => t.SwitchCooldownMs, 0, 10000, v => t.SwitchCooldownMs = v),
             Lbl("Menzil (m):"), Number(() => t.MaxRangeMeters, 5, 150, v => t.MaxRangeMeters = v)));
-        delayBox.Controls.Add(df);
+        df.Controls.Add(StripRow(
+            Lbl("Kısayol Tuşu / Kombinasyon:"),
+            _hotkeyBox,
+            clearHotkeyBtn,
+            Lbl("Mod:"),
+            _hotkeyModeCombo));
+        delayBox.ContentPanel.Controls.Add(df);
 
+        var masterBox = Card("Target Master Seçimi & Canlı Durum", 980, 275);
+        var mf = NewCardFlow();
         var masterControls = new FlowLayoutPanel
         {
             AutoSize = true,
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
-            Padding = new Padding(8, 16, 0, 0),
+            BackColor = DarkTheme.Surface,
+            Padding = new Padding(10, 12, 0, 0),
         };
-        masterControls.Controls.Add(_primaryLabel);
-        masterControls.Controls.Add(_backupLabel);
-        masterControls.Controls.Add(Row(Lbl("Elle Nick:"), _targetMasterInput));
+        masterControls.Controls.Add(StripRow(_primaryLabel));
+        masterControls.Controls.Add(StripRow(_backupLabel));
+        masterControls.Controls.Add(StripRow(Lbl("Elle Nick:"), _targetMasterInput));
         masterControls.Controls.Add(Row(setPrimary, setBackup, clear));
         masterControls.Controls.Add(_activeMasterLabel);
         masterControls.Controls.Add(_lastTargetLabel);
+        masterControls.Controls.Add(_hotkeyStatusLabel);
+
+        mf.Controls.Add(Row(
+            Column("Parti Üyeleri:", _partyList),
+            Column(_targetNearbyHeader, _targetNearbyList),
+            masterControls));
+        masterBox.ContentPanel.Controls.Add(mf);
 
         flow.Controls.Add(delayBox);
-        flow.Controls.Add(Row(
-            Column("Parti Üyeleri:", _partyList),
-            Column("Çevredeki Oyuncular:", _targetNearbyList),
-            masterControls));
-
+        flow.Controls.Add(masterBox);
         page.Controls.Add(flow);
         return page;
+    }
+
+    private void SetTargetHotkey(string spec)
+    {
+        _settings.TargetSupport.Hotkey = spec;
+        RefreshHotkeyUi();
+        _targetSupport.NotifyHotkeyConfigChanged();
+        AutoSaveSettings();
+        AppendLog(string.IsNullOrEmpty(spec)
+            ? "[TargetSupport] Kısayol tuşu temizlendi (sürekli otomatik mod)."
+            : $"[TargetSupport] Kısayol tuşu atandı: {spec} (Mod: {_settings.TargetSupport.HotkeyMode})");
+    }
+
+    private void RefreshHotkeyUi()
+    {
+        var t = _settings.TargetSupport;
+        _hotkeyBox.Text = string.IsNullOrWhiteSpace(t.Hotkey) ? "(Tuş Atamak İçin Tıkla)" : t.Hotkey;
+        string mode = (t.HotkeyMode ?? "Hold").Trim();
+        int idx = mode.Equals("Toggle", StringComparison.OrdinalIgnoreCase) ? 1
+                : mode.Equals("Press", StringComparison.OrdinalIgnoreCase) ? 2
+                : 0;
+        if (_hotkeyModeCombo.Items.Count > idx)
+            _hotkeyModeCombo.SelectedIndex = idx;
+    }
+
+    private static string FormatKeyEvent(KeyEventArgs e)
+    {
+        var parts = new List<string>(4);
+        if (e.Control) parts.Add("Ctrl");
+        if (e.Alt) parts.Add("Alt");
+        if (e.Shift) parts.Add("Shift");
+
+        string keyName = e.KeyCode switch
+        {
+            >= Keys.D0 and <= Keys.D9 => ((char)('0' + (e.KeyCode - Keys.D0))).ToString(),
+            _ => e.KeyCode.ToString(),
+        };
+        parts.Add(keyName);
+        return string.Join("+", parts);
     }
 
     private string SelectedTargetCandidate()
@@ -1037,6 +1487,9 @@ public sealed class MainForm : Form
         _lastTargetLabel.Text = status.LastTargetName == "-"
             ? "Son Hedef: -"
             : $"Son Hedef: {status.LastTargetName} ({status.LastTargetKind})";
+
+        if (!string.IsNullOrEmpty(status.HotkeyStateText))
+            _hotkeyStatusLabel.Text = status.HotkeyStateText;
     }
 
     private void RefreshParty()
@@ -1081,21 +1534,13 @@ public sealed class MainForm : Form
     {
         Text = text,
         AutoSize = true,
-        Margin = new Padding(4, 6, 2, 0),
-    };
-
-    private static GroupBox Card(string title, int width, int height) => new()
-    {
-        Text = title,
-        Width = width,
-        Height = height,
-        BackColor = DarkTheme.Surface,
         ForeColor = DarkTheme.Text,
-        Padding = new Padding(8),
-        Margin = new Padding(0, 0, 12, 12),
+        Margin = new Padding(4, 6, 3, 0),
     };
 
-    private static FlowLayoutPanel NewFlow() => new()
+    private static SroGroupBox Card(string title, int width, int height) => new(title, width, height);
+
+    private static FlowLayoutPanel NewStoneFlow() => new SroFlowPanel
     {
         Dock = DockStyle.Fill,
         FlowDirection = FlowDirection.TopDown,
@@ -1105,17 +1550,30 @@ public sealed class MainForm : Form
         BackColor = DarkTheme.Bg,
     };
 
-    private static FlowLayoutPanel NewCardFlow() => new()
+    private static FlowLayoutPanel NewStoneWrapFlow() => new SroFlowPanel
+    {
+        Dock = DockStyle.Fill,
+        FlowDirection = FlowDirection.LeftToRight,
+        WrapContents = true,
+        Padding = new Padding(4),
+        AutoScroll = true,
+        BackColor = DarkTheme.Bg,
+    };
+
+    private static FlowLayoutPanel NewCardFlow() => new SroFlowPanel
     {
         Dock = DockStyle.Fill,
         FlowDirection = FlowDirection.TopDown,
         WrapContents = false,
-        Padding = new Padding(6),
+        Padding = new Padding(4),
         AutoScroll = true,
         BackColor = DarkTheme.Surface,
     };
 
-    private static FlowLayoutPanel Column(string header, Control control)
+    private static FlowLayoutPanel Column(string header, Control control) =>
+        Column(new Label { Text = header, AutoSize = true, ForeColor = DarkTheme.GoldTitle, Font = DarkTheme.BoldFont }, control);
+
+    private static FlowLayoutPanel Column(Label headerLabel, Control control)
     {
         var col = new FlowLayoutPanel
         {
@@ -1125,7 +1583,7 @@ public sealed class MainForm : Form
             Margin = new Padding(0, 0, 10, 0),
             BackColor = Color.Transparent,
         };
-        col.Controls.Add(new Label { Text = header, AutoSize = true, ForeColor = DarkTheme.Muted });
+        col.Controls.Add(headerLabel);
         col.Controls.Add(control);
         return col;
     }
@@ -1144,9 +1602,16 @@ public sealed class MainForm : Form
         return row;
     }
 
-    private CheckBox Check(string text, Func<bool> getter, Action<bool> setter)
+    private static SroSettingStrip StripRow(params Control[] controls)
     {
-        var cb = new CheckBox { Text = text, Checked = getter(), AutoSize = true, Margin = new Padding(3, 5, 8, 3) };
+        var strip = new SroSettingStrip();
+        strip.Controls.AddRange(controls);
+        return strip;
+    }
+
+    private SroCheckBox Check(string text, Func<bool> getter, Action<bool> setter)
+    {
+        var cb = new SroCheckBox { Text = text, Checked = getter() };
         cb.CheckedChanged += (_, _) =>
         {
             if (_suppressAutoSave) return;

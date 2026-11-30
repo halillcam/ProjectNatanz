@@ -9,6 +9,7 @@ namespace NetBot.Core.Game;
 public sealed class AgentPacketHandler
 {
     private const ushort ClientCharSelect = 0x7001;
+    private const ushort ClientActionCommand = 0x7074;
     private const ushort ServerCharDataBegin = 0x34A5;
     private const ushort ServerCharData = 0x3013;
     private const ushort ServerCharDataEnd = 0x34A6;
@@ -31,6 +32,7 @@ public sealed class AgentPacketHandler
     private const ushort ServerItemUse = 0xB04C;
     private const ushort ServerSkillBegin = 0xB070;
     private const ushort ServerSkillEnd = 0xB071;
+    private const ushort ServerSkillLearn = 0xB0A1;
 
     private readonly GameState _game;
     private readonly Func<ItemDatabase?>? _getItemDb;
@@ -65,6 +67,8 @@ public sealed class AgentPacketHandler
         {
             if (packet.Opcode == ClientCharSelect)
                 HandleCharSelect(packet);
+            else if (packet.Opcode == ClientActionCommand)
+                HandleClientActionCommand(packet);
             return packet;
         }
 
@@ -158,6 +162,10 @@ public sealed class AgentPacketHandler
             case ServerSkillEnd:
                 HandleSkillEnd(packet);
                 break;
+
+            case ServerSkillLearn:
+                HandleSkillLearn(packet);
+                break;
         }
 
         return packet;
@@ -236,8 +244,24 @@ public sealed class AgentPacketHandler
 
         if (data.Length < 62) return;
         p.Position = 60;
-        if (ParseInventory(p, out var db) && db != null)
-            ParseAvatarMasteriesAndSkills(p, db);
+        bool invOk = ParseInventory(p, out var db);
+        if (db == null) return;
+
+        int parsedSkills = 0;
+        if (invOk)
+            parsedSkills = ParseAvatarMasteriesAndSkills(p, db);
+
+        if (parsedSkills == 0)
+        {
+            int fallbackSkills = TryScanMasteriesAndSkillsFallback(data, db);
+            if (fallbackSkills > 0)
+                Log?.Invoke($"Açık skiller yedek tarayıcıyla okundu ({fallbackSkills} skill).");
+        }
+
+        // Doğrudan 0x3013 ham verisinde Media.pk2'den bilinen Res skill ID'lerini tara (ek güvence).
+        int directFound = ScanDirectResSkillIdsInCharData(data, db);
+        if (directFound > 0)
+            Log?.Invoke($"0x3013 doğrudan taramada {directFound} Res skili eşleştirildi.");
     }
 
     private bool ParseInventory(Packet p, out ItemDatabase? db)
@@ -350,16 +374,16 @@ public sealed class AgentPacketHandler
         return fullInventoryParsed;
     }
 
-    private void ParseAvatarMasteriesAndSkills(Packet p, ItemDatabase db)
+    private int ParseAvatarMasteriesAndSkills(Packet p, ItemDatabase db)
     {
-        if (p.Remaining < 4) return;
+        if (p.Remaining < 4) return 0;
 
         // Avatar envanteri
         p.ReadByte(); // AvatarInventorySize
         byte avatarCount = p.ReadByte();
         for (int i = 0; i < avatarCount; i++)
         {
-            if (p.Remaining < 9) return;
+            if (p.Remaining < 9) return 0;
             p.ReadByte(); // slot
             uint rentType = p.ReadUInt();
             switch (rentType)
@@ -369,54 +393,234 @@ public sealed class AgentPacketHandler
                 case 3: p.ReadUShort(); p.ReadUShort(); p.ReadUInt(); p.ReadUInt(); p.ReadUInt(); break;
             }
             p.ReadUInt(); // refId
-            if (p.Remaining < 16) return;
+            if (p.Remaining < 16) return 0;
             p.ReadByte();  // optLevel
             p.ReadULong(); // variance
             p.ReadUInt();  // durability
             byte magCount = p.ReadByte();
+            if (p.Remaining < magCount * 8) return 0;
             for (int m = 0; m < magCount; m++) { p.ReadUInt(); p.ReadUInt(); }
+            if (p.Remaining < 2) return 0;
             p.ReadByte();
             byte b1 = p.ReadByte();
+            if (p.Remaining < b1 * 9) return 0;
             for (int b = 0; b < b1; b++) { p.ReadByte(); p.ReadUInt(); p.ReadUInt(); }
+            if (p.Remaining < 2) return 0;
             p.ReadByte();
             byte b2 = p.ReadByte();
+            if (p.Remaining < b2 * 9) return 0;
             for (int b = 0; b < b2; b++) { p.ReadByte(); p.ReadUInt(); p.ReadUInt(); }
         }
 
-        if (p.Remaining < 2) return;
+        if (p.Remaining < 2) return 0;
         p.ReadByte(); // Unk (0)
 
         // Masteries
         while (p.Remaining >= 1 && p.ReadByte() == 1)
         {
-            if (p.Remaining < 5) return;
+            if (p.Remaining < 5) return 0;
             p.ReadUInt(); // MasteryId
             p.ReadByte(); // Level
         }
 
-        if (p.Remaining < 1) return;
+        if (p.Remaining < 1) return 0;
         p.ReadByte(); // Unk (0)
 
         // Öğrenilmiş Skiller
-        var learnedRes = new List<SkillInfo>();
+        int totalSkills = 0;
+        var learnedRes = new Dictionary<uint, SkillInfo>();
         while (p.Remaining >= 1 && p.ReadByte() == 1)
         {
             if (p.Remaining < 5) break;
             uint skillId = p.ReadUInt();
             byte enabled = p.ReadByte();
+            totalSkills++;
             if (enabled != 0 && db.TryGetResSkill(skillId, out var resInfo))
-                learnedRes.Add(resInfo);
+                learnedRes[skillId] = resInfo;
         }
 
+        if (totalSkills > 0)
+            CommitLearnedResSkills(learnedRes.Values, totalSkills);
+        return totalSkills;
+    }
+
+    /// <summary>
+    /// Envanter veya avatar bölümünde sunucuya özel bilinmeyen bir eşya akışı bozarsa
+    /// 0x3013 ham verisindeki Mastery + Skill bloğunu doğrudan imzasından tarar.
+    /// </summary>
+    private int TryScanMasteriesAndSkillsFallback(byte[] data, ItemDatabase db)
+    {
+        if (data.Length < 80) return 0;
+
+        for (int offset = 60; offset <= data.Length - 20; offset++)
+        {
+            // Mastery bloğu: [01][masteryId: 257..525][level: 0..150] ... [02][00]
+            if (data[offset] != 0x01) continue;
+
+            int pos = offset;
+            int masteryCount = 0;
+            bool masteryOk = true;
+            while (pos < data.Length && data[pos] == 0x01)
+            {
+                if (pos + 6 > data.Length) { masteryOk = false; break; }
+                uint masteryId = BitConverter.ToUInt32(data, pos + 1);
+                byte level = data[pos + 5];
+                if (masteryId is < 255 or > 530 || level > 160)
+                {
+                    masteryOk = false;
+                    break;
+                }
+                masteryCount++;
+                pos += 6;
+                if (masteryCount > 24) { masteryOk = false; break; }
+            }
+
+            if (!masteryOk || masteryCount < 2 || pos + 2 >= data.Length)
+                continue;
+            if (data[pos] != 0x02 || data[pos + 1] != 0x00)
+                continue;
+
+            pos += 2;
+            int skillCount = 0;
+            var learnedRes = new Dictionary<uint, SkillInfo>();
+            bool skillsOk = true;
+
+            while (pos < data.Length && data[pos] == 0x01)
+            {
+                if (pos + 6 > data.Length) { skillsOk = false; break; }
+                uint skillId = BitConverter.ToUInt32(data, pos + 1);
+                byte enabled = data[pos + 5];
+                if (skillId == 0 || skillId > 500_000 || enabled > 1)
+                {
+                    skillsOk = false;
+                    break;
+                }
+                skillCount++;
+                if (enabled != 0 && db.TryGetResSkill(skillId, out var resInfo))
+                    learnedRes[skillId] = resInfo;
+                pos += 6;
+                if (skillCount > 500) { skillsOk = false; break; }
+            }
+
+            if (skillsOk && skillCount >= 1 && pos < data.Length && data[pos] == 0x02)
+            {
+                CommitLearnedResSkills(learnedRes.Values, skillCount);
+                return skillCount;
+            }
+        }
+
+        return 0;
+    }
+
+    private void CommitLearnedResSkills(IEnumerable<SkillInfo> resSkills, int totalSkills)
+    {
+        var ordered = resSkills.OrderBy(s => s.Id).ToList();
         lock (_game.SkillsLock)
         {
             _game.LearnedResSkills.Clear();
-            _game.LearnedResSkills.AddRange(learnedRes.OrderBy(s => s.Id));
+            _game.LearnedResSkills.AddRange(ordered);
         }
         _game.RaiseSkillsChanged();
 
-        if (learnedRes.Count > 0)
-            Log?.Invoke($"Açık Res skilleri bulundu ({learnedRes.Count}): {string.Join(", ", learnedRes.Select(s => s.DisplayName))}");
+        if (ordered.Count > 0)
+            Log?.Invoke($"Açık Res skilleri bulundu ({ordered.Count} / toplam {totalSkills} skill): {string.Join(", ", ordered.Select(s => s.DisplayName))}");
+        else
+            Log?.Invoke($"Açık skiller okundu ({totalSkills} skill, Res skili yok).");
+    }
+
+    private void HandleSkillLearn(Packet packet)
+    {
+        if (packet.Remaining < 5) return;
+        byte result = packet.ReadByte();
+        if (result != 1) return;
+        uint skillId = packet.ReadUInt();
+
+        var db = _getItemDb?.Invoke();
+        if (db == null || !db.TryGetResSkill(skillId, out var resInfo)) return;
+
+        bool added;
+        lock (_game.SkillsLock)
+        {
+            if (_game.LearnedResSkills.Any(s => s.Id == skillId))
+                added = false;
+            else
+            {
+                _game.LearnedResSkills.Add(resInfo);
+                _game.LearnedResSkills.Sort((a, b) => a.Id.CompareTo(b.Id));
+                added = true;
+            }
+        }
+
+        if (added)
+        {
+            _game.RaiseSkillsChanged();
+            Log?.Invoke($"Yeni Res skili öğrenildi: {resInfo.DisplayName}");
+        }
+    }
+
+    private int ScanDirectResSkillIdsInCharData(byte[] data, ItemDatabase db)
+    {
+        if (data.Length < 70 || db.ResSkillCount == 0) return 0;
+
+        int addedCount = 0;
+        for (int i = 60; i <= data.Length - 6; i++)
+        {
+            if (data[i] != 0x01 || data[i + 5] != 0x01)
+                continue;
+
+            uint candidateId = BitConverter.ToUInt32(data, i + 1);
+            if (db.TryGetResSkill(candidateId, out var resInfo))
+            {
+                if (_game.AddLearnedResSkill(resInfo))
+                    addedCount++;
+            }
+        }
+        return addedCount;
+    }
+
+    /// <summary>0x7074 (C->S): Oyuncu skill barından bir Res skili kullandığında ID'yi anında algıla.</summary>
+    private void HandleClientActionCommand(Packet packet)
+    {
+        if (packet.Remaining < 6) return;
+        byte flag = packet.ReadByte();
+        byte action = packet.ReadByte();
+        if (flag != 1 || action != 4) return; // 1=execute, 4=use skill
+
+        uint skillId = packet.ReadUInt();
+        if (skillId == 0) return;
+
+        uint targetUid = 0;
+        if (packet.Remaining >= 5 && packet.ReadByte() == 1)
+            targetUid = packet.ReadUInt();
+
+        TryObserveUsedResSkill(skillId, targetUid, "0x7074");
+    }
+
+    private void TryObserveUsedResSkill(uint skillId, uint targetUid, string sourceTag)
+    {
+        if (skillId == 0) return;
+
+        var db = _getItemDb?.Invoke();
+        if (db != null && db.TryGetResSkill(skillId, out var knownRes))
+        {
+            if (_game.AddLearnedResSkill(knownRes))
+                Log?.Invoke($"[Otomatik Res] Kullanılan Res skili algılandı ({sourceTag}): {knownRes.DisplayName}");
+            return;
+        }
+
+        // Media.pk2'de şifreli/özel ID varsa bile ölü bir oyuncuya atılan skili doğrudan Res skili olarak öğren.
+        if (targetUid != 0 && _game.FindEntityById(targetUid) is { IsPlayer: true, IsDead: true })
+        {
+            var autoSkill = new SkillInfo(
+                skillId,
+                $"AUTO_RES_{skillId}",
+                4000,
+                IsResSkill: true,
+                IsGroupRes: false,
+                LocalizedName: "Algılanan Res Skili");
+            if (_game.AddLearnedResSkill(autoSkill))
+                Log?.Invoke($"[Otomatik Res] Ölü hedefe kullanılan Res skili kaydedildi ({sourceTag}): {autoSkill.DisplayName}");
+        }
     }
 
     // =========================================================
@@ -434,6 +638,8 @@ public sealed class AgentPacketHandler
             lock (_game.EntitiesLock)
                 _game.Entities[entity.UniqueId] = entity;
             _game.RaiseEntitiesChanged();
+            if (entity.IsPlayer)
+                _game.RaiseEntitySpawned(entity);
         }
     }
 
@@ -500,27 +706,48 @@ public sealed class AgentPacketHandler
         if (db == null) return;
 
         var reader = new Packet(ServerGroupSpawnData, data: data);
+        var spawnedPlayers = new List<Entity>();
         bool anyAdded = false;
         for (int i = 0; i < count && reader.Remaining >= 4; i++)
         {
+            int startPos = reader.Position;
             if (!TryParseSpawnEntity(reader, db, out var entity))
-                break; // Bilinmeyen varlık tipinde akışı güvenle sonlandır
+            {
+                // Bilinmeyen bir varlık (portal/özel nesne vb.) gelirse akışı kesmek yerine
+                // kalan tamponda sonraki geçerli oyuncu spawn kayıtlarını kurtar.
+                int remainingSlots = count - i;
+                var recovered = ResyncRemainingPlayers(data, startPos + 1, remainingSlots, db);
+                foreach (var rec in recovered)
+                {
+                    lock (_game.EntitiesLock)
+                        _game.Entities[rec.UniqueId] = rec;
+                    anyAdded = true;
+                    spawnedPlayers.Add(rec);
+                }
+                break;
+            }
 
             if (entity != null)
             {
                 lock (_game.EntitiesLock)
                     _game.Entities[entity.UniqueId] = entity;
                 anyAdded = true;
+                if (entity.IsPlayer)
+                    spawnedPlayers.Add(entity);
             }
         }
 
         if (anyAdded)
             _game.RaiseEntitiesChanged();
+
+        foreach (var player in spawnedPlayers)
+            _game.RaiseEntitySpawned(player);
     }
 
     /// <summary>
     /// Tek bir spawn kaydını okur. Oyuncu veya Mob ise <paramref name="entity"/> doldurulur.
-    /// Akış ilerleyebildiyse true, bilinmeyen yapı nedeniyle sonraki kayıtlar okunamıyorsa false döner.
+    /// NPC, COS Pet, Yapı ve Yer Eşyası kayıtları da doğru bayt sayısıyla atlanarak
+    /// aynı 0x3019 içindeki sonraki oyuncuların kaçırılması önlenir.
     /// </summary>
     private static bool TryParseSpawnEntity(Packet p, ItemDatabase db, out Entity? entity)
     {
@@ -528,28 +755,90 @@ public sealed class AgentPacketHandler
         if (p.Remaining < 4) return false;
         uint refObjId = p.ReadUInt();
 
-        if (!db.TryGetCharacter(refObjId, out var charObj))
+        if (db.TryGetCharacter(refObjId, out var charObj))
+        {
+            if (charObj.IsPlayer)
+            {
+                entity = ParsePlayerSpawn(p, refObjId, db);
+                return entity != null;
+            }
+
+            if (charObj.IsMob)
+            {
+                entity = ParseMobSpawn(p, refObjId, charObj.CodeName, db);
+                return entity != null;
+            }
+
+            if (charObj.IsNpc)
+                return SkipNpcSpawn(p, db);
+
+            if (charObj.IsCos)
+                return SkipCosSpawn(p, charObj, db);
+
+            if (charObj.IsStructure)
+                return SkipStructureSpawn(p, db);
+
             return false;
-
-        if (charObj.IsPlayer)
-        {
-            entity = ParsePlayerSpawn(p, refObjId, db);
-            return entity != null;
         }
 
-        if (charObj.IsMob)
-        {
-            entity = ParseMobSpawn(p, refObjId, charObj.CodeName);
-            return entity != null;
-        }
+        if (db.TryGet(refObjId, out var dropItem) && dropItem.TypeId1 == 3)
+            return SkipDroppedItemSpawn(p, dropItem);
 
         return false;
     }
 
-    private static Entity? ParseMobSpawn(Packet p, uint refObjId, string codeName)
+    private static List<Entity> ResyncRemainingPlayers(byte[] data, int searchStart, int maxCount, ItemDatabase db)
     {
-        if (p.Remaining < 22) return null;
-        uint uniqueId = p.ReadUInt();
+        var found = new List<Entity>();
+        var seenUids = new HashSet<uint>();
+        int pos = Math.Max(0, searchStart);
+        int limit = data.Length - 42;
+
+        while (pos <= limit && found.Count < maxCount)
+        {
+            uint refObjId = BitConverter.ToUInt32(data, pos);
+            if (db.TryGetCharacter(refObjId, out var charObj) && charObj.IsPlayer)
+            {
+                // Hızlı ön doğrulama: Scale, Hwan, PvpCape, AutoInvest, InvSize, EquipCount makul sınırda mı?
+                if (pos + 10 < data.Length &&
+                    data[pos + 6] <= 5 &&      // PvpCape (0..5)
+                    data[pos + 7] <= 2 &&      // AutoInvestExp (0..2)
+                    data[pos + 8] is >= 30 and <= 150 && // InventorySize
+                    data[pos + 9] <= 16)       // EquipCount
+                {
+                    var probe = new Packet(ServerGroupSpawnData, data: data) { Position = pos + 4 };
+                    var candidate = ParsePlayerSpawn(probe, refObjId, db, strictValidation: true);
+                    if (candidate != null && seenUids.Add(candidate.UniqueId))
+                    {
+                        found.Add(candidate);
+                        pos = Math.Max(pos + 4, probe.Position);
+                        continue;
+                    }
+                }
+            }
+            pos++;
+        }
+
+        return found;
+    }
+
+    private static bool TryReadBionicCommon(
+        Packet p,
+        ItemDatabase db,
+        out uint uniqueId,
+        out Position position,
+        out byte lifeState,
+        out byte status,
+        out bool hasGmBuff)
+    {
+        uniqueId = 0;
+        position = default;
+        lifeState = 1;
+        status = 0;
+        hasGmBuff = false;
+
+        if (p.Remaining < 22) return false;
+        uniqueId = p.ReadUInt();
         byte xSector = p.ReadByte();
         byte ySector = p.ReadByte();
         float x = p.ReadFloat();
@@ -561,55 +850,83 @@ public sealed class AgentPacketHandler
         p.ReadByte(); // MovementType
         if (hasDest == 1)
         {
-            if (p.Remaining < 2) return null;
+            if (p.Remaining < 2) return false;
             ushort destRegion = p.ReadUShort();
             if ((destRegion & 0x8000) != 0)
             {
-                if (p.Remaining < 12) return null;
+                if (p.Remaining < 12) return false;
                 p.ReadInt(); p.ReadInt(); p.ReadInt();
             }
             else
             {
-                if (p.Remaining < 6) return null;
+                if (p.Remaining < 6) return false;
                 p.ReadShort(); p.ReadShort(); p.ReadShort();
             }
         }
-        else
+        else if (hasDest == 0)
         {
-            if (p.Remaining < 3) return null;
+            if (p.Remaining < 3) return false;
             p.ReadByte();   // HasAngle
             p.ReadUShort(); // Angle
         }
+        else
+        {
+            return false;
+        }
 
-        if (p.Remaining < 17) return null;
-        byte lifeState = p.ReadByte();
+        if (p.Remaining < 17) return false;
+        lifeState = p.ReadByte();
         p.ReadByte();  // Unk
         p.ReadByte();  // MotionState
-        p.ReadByte();  // Status
+        status = p.ReadByte();
         p.ReadFloat(); // WalkSpeed
         p.ReadFloat(); // RunSpeed
         p.ReadFloat(); // HwanSpeed
 
         byte buffCount = p.ReadByte();
+        if (buffCount > 64) return false;
         for (int i = 0; i < buffCount; i++)
         {
-            if (p.Remaining < 8) return null;
-            p.ReadUInt(); // SkillId
-            p.ReadUInt(); // Duration
+            if (p.Remaining < 8) return false;
+            uint skillId = p.ReadUInt();
+            p.ReadUInt(); // Duration / Token
+            if (db.IsGmSkill(skillId))
+                hasGmBuff = true;
+            if (db.HasCreatorBuffByte(skillId))
+            {
+                if (p.Remaining < 1) return false;
+                p.ReadByte(); // IsCreator
+            }
         }
 
-        if (p.Remaining < 2) return null;
+        position = new Position(xSector, ySector, x, y, z);
+        return true;
+    }
+
+    private static bool SkipNpcTalkData(Packet p)
+    {
+        if (p.Remaining < 1) return false;
         byte talkFlag = p.ReadByte();
         if (talkFlag == 2)
         {
-            if (p.Remaining < 1) return null;
+            if (p.Remaining < 1) return false;
             byte talkCount = p.ReadByte();
-            if (p.Remaining < talkCount) return null;
+            if (p.Remaining < talkCount) return false;
             p.ReadBytes(talkCount);
         }
+        return true;
+    }
 
-        if (p.Remaining >= 1)
-            p.ReadByte(); // Rarity
+    private static Entity? ParseMobSpawn(Packet p, uint refObjId, string codeName, ItemDatabase db)
+    {
+        if (!TryReadBionicCommon(p, db, out uint uniqueId, out var pos, out byte lifeState, out byte status, out _))
+            return null;
+
+        if (!SkipNpcTalkData(p)) return null;
+        if (p.Remaining < 1) return null;
+        byte rarity = p.ReadByte();
+        if (rarity is 1 or 3 && p.Remaining >= 1)
+            p.ReadByte(); // Appearance (Giant/Party/Champion varyantı)
 
         return new Entity
         {
@@ -619,11 +936,111 @@ public sealed class AgentPacketHandler
             IsPlayer = false,
             IsMob = true,
             IsDead = lifeState == 2,
-            Position = new Position(xSector, ySector, x, y, z),
+            Status = status,
+            Position = pos,
         };
     }
 
-    private static Entity? ParsePlayerSpawn(Packet p, uint refObjId, ItemDatabase db)
+    private static bool SkipNpcSpawn(Packet p, ItemDatabase db)
+    {
+        if (!TryReadBionicCommon(p, db, out _, out _, out _, out _, out _))
+            return false;
+        return SkipNpcTalkData(p);
+    }
+
+    private static bool SkipCosSpawn(Packet p, CharacterObjInfo charObj, ItemDatabase db)
+    {
+        if (!TryReadBionicCommon(p, db, out _, out _, out _, out _, out _))
+            return false;
+        if (!SkipNpcTalkData(p)) return false;
+
+        // TypeId4: 2=Transport/Trade, 3=Growth/Attack, 4=Ability/Grab, 5=Guild/Fortress
+        if (charObj.TypeId4 is 2 or 3 or 4 or 5)
+        {
+            if (charObj.TypeId4 is 3 or 4)
+            {
+                if (!TrySkipAscii(p)) return false; // PetName
+            }
+            if (!TrySkipAscii(p)) return false; // OwnerName
+            if (p.Remaining < 1) return false;
+            p.ReadByte(); // JobType
+            if (charObj.TypeId4 is 2 or 3 or 5)
+            {
+                if (p.Remaining < 1) return false;
+                p.ReadByte(); // MurderFlag
+            }
+            if (charObj.TypeId4 == 5)
+            {
+                if (p.Remaining < 4) return false;
+                p.ReadUInt(); // OwnerRefObjId
+            }
+            if (p.Remaining < 4) return false;
+            p.ReadUInt(); // OwnerUniqueId
+        }
+        return true;
+    }
+
+    private static bool SkipStructureSpawn(Packet p, ItemDatabase db)
+    {
+        if (p.Remaining < 10) return false;
+        p.ReadUInt();   // Hp
+        p.ReadUInt();   // RefEventStructId
+        p.ReadUShort(); // State
+        if (!TryReadBionicCommon(p, db, out _, out _, out _, out _, out _))
+            return false;
+        return SkipNpcTalkData(p);
+    }
+
+    private static bool SkipDroppedItemSpawn(Packet p, ItemInfo item)
+    {
+        if (item.TypeId2 == 1) // Equipment
+        {
+            if (p.Remaining < 1) return false;
+            p.ReadByte(); // OptLevel
+        }
+        else if (item.TypeId2 == 3)
+        {
+            if (item.TypeId3 == 5 && item.TypeId4 == 0) // Gold
+            {
+                if (p.Remaining < 4) return false;
+                p.ReadUInt(); // Amount
+            }
+            else if (item.TypeId3 is 8 or 9) // Trade / Quest item
+            {
+                if (!TrySkipAscii(p)) return false; // OwnerName
+            }
+        }
+
+        // UniqueId(4) + Region(2) + X(4) + Z(4) + Y(4) + Angle(2) + HasOwner(1)
+        if (p.Remaining < 21) return false;
+        p.ReadUInt();   // UniqueId
+        p.ReadByte();   // XSector
+        p.ReadByte();   // YSector
+        p.ReadFloat();  // X
+        p.ReadFloat();  // Z
+        p.ReadFloat();  // Y
+        p.ReadUShort(); // Angle
+        byte hasOwner = p.ReadByte();
+        if (hasOwner == 1)
+        {
+            if (p.Remaining < 4) return false;
+            p.ReadUInt(); // OwnerJID
+        }
+        if (p.Remaining < 1) return false;
+        p.ReadByte(); // Rarity
+        return true;
+    }
+
+    private static bool TrySkipAscii(Packet p)
+    {
+        if (p.Remaining < 2) return false;
+        ushort len = p.ReadUShort();
+        if (len > 128 || p.Remaining < len) return false;
+        p.ReadBytes(len);
+        return true;
+    }
+
+    private static Entity? ParsePlayerSpawn(Packet p, uint refObjId, ItemDatabase db, bool strictValidation = false)
     {
         if (p.Remaining < 6) return null;
 
@@ -633,6 +1050,7 @@ public sealed class AgentPacketHandler
         p.ReadByte(); // AutoInvestExp
         p.ReadByte(); // InventorySize
         byte equipCount = p.ReadByte();
+        if (equipCount > 24) return null;
 
         bool wearingJobSuit = false;
         for (int i = 0; i < equipCount; i++)
@@ -645,7 +1063,10 @@ public sealed class AgentPacketHandler
                 {
                     if (p.Remaining < 1) return null;
                     p.ReadByte(); // OptLevel
-                    if (item.TypeId3 == 7) wearingJobSuit = true;
+                    // Yalnızca gerçek Job kıyafetleri (TypeId3==7 ve TypeId4 1/2/3: Trader/Thief/Hunter)
+                    // guild bilgisini gizler; PvP pelerini (pvpCape != 0) gizlemez.
+                    if (item.TypeId3 == 7 && item.TypeId4 is 1 or 2 or 3)
+                        wearingJobSuit = true;
                 }
             }
             else
@@ -658,6 +1079,7 @@ public sealed class AgentPacketHandler
         if (p.Remaining < 2) return null;
         p.ReadByte(); // AvatarMaxSlots
         byte avatarCount = p.ReadByte();
+        if (avatarCount > 16) return null;
         for (int i = 0; i < avatarCount; i++)
         {
             if (p.Remaining < 5) return null;
@@ -667,6 +1089,7 @@ public sealed class AgentPacketHandler
 
         if (p.Remaining < 1) return null;
         byte hasMask = p.ReadByte();
+        if (hasMask > 1) return null;
         if (hasMask == 1)
         {
             if (p.Remaining < 4) return null;
@@ -676,6 +1099,7 @@ public sealed class AgentPacketHandler
                 if (p.Remaining < 2) return null;
                 p.ReadByte(); // Scale
                 byte maskItemCount = p.ReadByte();
+                if (maskItemCount > 24) return null;
                 for (int i = 0; i < maskItemCount; i++)
                 {
                     if (p.Remaining < 4) return null;
@@ -684,61 +1108,27 @@ public sealed class AgentPacketHandler
             }
         }
 
-        if (p.Remaining < 22) return null;
-        uint uniqueId = p.ReadUInt();
-        byte xSector = p.ReadByte();
-        byte ySector = p.ReadByte();
-        float x = p.ReadFloat();
-        float z = p.ReadFloat();
-        float y = p.ReadFloat();
-        p.ReadUShort(); // Angle
+        if (!TryReadBionicCommon(p, db, out uint uniqueId, out var pos, out byte lifeState, out byte status, out bool hasGmBuff))
+            return null;
 
-        byte hasDest = p.ReadByte();
-        p.ReadByte(); // MovementType
-        if (hasDest == 1)
+        if (strictValidation)
         {
-            if (p.Remaining < 2) return null;
-            ushort destRegion = p.ReadUShort();
-            if ((destRegion & 0x8000) != 0)
-            {
-                if (p.Remaining < 12) return null;
-                p.ReadInt(); p.ReadInt(); p.ReadInt();
-            }
-            else
-            {
-                if (p.Remaining < 6) return null;
-                p.ReadShort(); p.ReadShort(); p.ReadShort();
-            }
-        }
-        else
-        {
-            if (p.Remaining < 3) return null;
-            p.ReadByte();   // HasAngle
-            p.ReadUShort(); // Angle
-        }
-
-        if (p.Remaining < 17) return null;
-        byte lifeState = p.ReadByte();
-        p.ReadByte();  // Unk
-        p.ReadByte();  // MotionState
-        p.ReadByte();  // Status
-        p.ReadFloat(); // WalkSpeed
-        p.ReadFloat(); // RunSpeed
-        p.ReadFloat(); // HwanSpeed
-
-        byte buffCount = p.ReadByte();
-        for (int i = 0; i < buffCount; i++)
-        {
-            if (p.Remaining < 8) return null;
-            p.ReadUInt(); // RefSkillId
-            p.ReadUInt(); // Duration / Token
+            if (uniqueId == 0 || !pos.IsValid || lifeState is not (1 or 2))
+                return null;
+            if (float.IsNaN(pos.X) || float.IsNaN(pos.Y) || float.IsInfinity(pos.X) || float.IsInfinity(pos.Y))
+                return null;
         }
 
         if (p.Remaining < 2) return null;
-        string name = p.ReadAscii();
+        ushort nameLen = p.ReadUShort();
+        if (nameLen == 0 || nameLen > 32 || p.Remaining < nameLen) return null;
+        string name = System.Text.Encoding.ASCII.GetString(p.ReadBytes(nameLen));
         if (string.IsNullOrWhiteSpace(name)) return null;
 
-        // Kuyruk (aynı 0x3019 içinde birden fazla oyuncu varsa sonraki kayda geçebilmek için)
+        if (strictValidation && !IsValidPlayerName(name))
+            return null;
+
+        // Kuyruk (aynı 0x3019 içinde birden fazla varlık varsa sonraki kayda hatasız geçmek için)
         if (p.Remaining >= 8)
         {
             p.ReadByte(); // JobType
@@ -752,25 +1142,31 @@ public sealed class AgentPacketHandler
             byte interactMode = p.ReadByte();
             p.ReadByte(); // Unk
 
-            if (!wearingJobSuit && pvpCape == 0 && p.Remaining >= 2)
+            // vSRO 1.188 / ExSRO: Job kıyafeti giyilmiyorsa guild alanı (guildName boş olsa bile)
+            // her zaman tam olarak yazılır (GuildName + GuildId + GrantName + Crest/Union + 2 bayrak).
+            if (!wearingJobSuit && p.Remaining >= 2)
             {
-                string guildName = p.ReadAscii();
-                if (guildName.Length > 0 && p.Remaining >= 20)
+                TrySkipAscii(p); // GuildName
+                if (p.Remaining >= 20)
                 {
-                    p.ReadUInt(); // GuildId
-                    p.ReadAscii(); // GrantName
-                    p.ReadUInt(); // GuildLastCrestRev
-                    p.ReadUInt(); // UnionId
-                    p.ReadUInt(); // UnionLastCrestRev
-                    p.ReadByte(); // IsFriendly
-                    p.ReadByte(); // SiegeAuthority
+                    p.ReadUInt();    // GuildId
+                    TrySkipAscii(p); // GrantName
+                    if (p.Remaining >= 14)
+                    {
+                        p.ReadUInt(); // GuildLastCrestRev
+                        p.ReadUInt(); // UnionId
+                        p.ReadUInt(); // UnionLastCrestRev
+                        p.ReadByte(); // IsFriendly
+                        p.ReadByte(); // SiegeAuthority
+                    }
                 }
             }
 
             if (interactMode == 4 && p.Remaining >= 6) // Stall
             {
-                p.ReadAscii(); // StallName
-                p.ReadUInt();  // DecorId
+                TrySkipAscii(p); // StallName
+                if (p.Remaining >= 4)
+                    p.ReadUInt();  // DecorId
             }
 
             if (p.Remaining >= 2)
@@ -780,6 +1176,8 @@ public sealed class AgentPacketHandler
             }
         }
 
+        bool isGmFlagged = status is 4 or 5 || hasGmBuff;
+
         return new Entity
         {
             UniqueId = uniqueId,
@@ -787,8 +1185,20 @@ public sealed class AgentPacketHandler
             Name = name,
             IsPlayer = true,
             IsDead = lifeState == 2,
-            Position = new Position(xSector, ySector, x, y, z),
+            Status = status,
+            IsGmFlagged = isGmFlagged,
+            Position = pos,
         };
+    }
+
+    private static bool IsValidPlayerName(string name)
+    {
+        if (name.Length is < 2 or > 24) return false;
+        foreach (char c in name)
+        {
+            if (c < 0x20 || c > 0x7E) return false;
+        }
+        return true;
     }
 
     // =========================================================
@@ -1115,7 +1525,7 @@ public sealed class AgentPacketHandler
         }
     }
 
-    /// <summary>0x30BF: Varlık durum değişikliği. stateType=0x00 -> LifeState (1=Canlı, 2=Ölü).</summary>
+    /// <summary>0x30BF: Varlık durum değişikliği. stateType=0x00 -> LifeState (1=Canlı, 2=Ölü), stateType=0x04 -> Status (4/5=GM).</summary>
     private void HandleEntityState(Packet packet)
     {
         if (packet.Remaining < 6) return;
@@ -1123,18 +1533,35 @@ public sealed class AgentPacketHandler
         byte stateType = packet.ReadByte();
         byte stateValue = packet.ReadByte();
 
-        if (stateType != 0x00) return; // 0x00 = LifeState
-
-        bool isDead = stateValue == 2;
         Entity? updated = null;
-        lock (_game.EntitiesLock)
+        if (stateType == 0x00) // LifeState
         {
-            if (_game.Entities.TryGetValue(uid, out var entity) && entity.IsDead != isDead)
+            bool isDead = stateValue == 2;
+            lock (_game.EntitiesLock)
             {
-                entity.IsDead = isDead;
-                updated = entity;
+                if (_game.Entities.TryGetValue(uid, out var entity) && entity.IsDead != isDead)
+                {
+                    entity.IsDead = isDead;
+                    updated = entity;
+                }
             }
         }
+        else if (stateType == 0x04) // Status (4 = GM Invincible, 5 = GM Invisible)
+        {
+            lock (_game.EntitiesLock)
+            {
+                if (_game.Entities.TryGetValue(uid, out var entity))
+                {
+                    entity.Status = stateValue;
+                    if (stateValue is 4 or 5)
+                    {
+                        entity.IsGmFlagged = true;
+                        updated = entity;
+                    }
+                }
+            }
+        }
+
         if (updated != null)
             _game.RaiseEntityStateChanged(updated);
     }
@@ -1162,10 +1589,13 @@ public sealed class AgentPacketHandler
 
         packet.ReadByte(); // unk (0x02)
         packet.ReadByte(); // type (0x30)
-        packet.ReadUInt(); // skillId
+        uint skillId = packet.ReadUInt(); // skillId
         uint casterUid = packet.ReadUInt();
         uint castId = packet.ReadUInt();
         uint targetUid = packet.ReadUInt();
+
+        if (_game.Me.UniqueId != 0 && casterUid == _game.Me.UniqueId && skillId != 0)
+            TryObserveUsedResSkill(skillId, targetUid, "0xB070");
 
         if (castId != 0 && casterUid != 0)
         {
