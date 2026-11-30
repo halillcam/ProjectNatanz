@@ -65,6 +65,47 @@ public sealed class PartyCommandController : IBotModule
 
     public void Dispose() => Stop();
 
+    /// <summary>
+    /// Arayüzdeki "Peşine Takıl (Trace)" butonu: listeden seçilen oyuncuyu (görünmez olsa bile
+    /// Spawn tablosundaki UniqueId ve koordinatı üzerinden) hedef alıp takip başlatır.
+    /// </summary>
+    public bool TracePlayerByName(string? playerName)
+    {
+        if (!_isConnected() || string.IsNullOrWhiteSpace(playerName))
+            return false;
+
+        var target = _game.FindPlayer(playerName.Trim());
+        if (target == null)
+        {
+            _log?.Invoke($"[Trace] {playerName.Trim()} şu an görüş alanında bulunamadı.");
+            return false;
+        }
+
+        if (target.Position.IsValid)
+            _sendToServer(BuildMovePacket(target.Position));
+
+        _sendToServer(new Packet(ClientSelectTarget).WriteUInt(target.UniqueId));
+        _sendToServer(new Packet(ClientActionCommand)
+            .WriteByte(1)
+            .WriteByte(3)
+            .WriteByte(1)
+            .WriteUInt(target.UniqueId));
+
+        _log?.Invoke($"[Trace] {target.Name} takip ediliyor (UID 0x{target.UniqueId:X8}).");
+        return true;
+    }
+
+    /// <summary>Arayüzdeki "Takibi Bırak" butonu: aktif takibi ve hareketi durdurur.</summary>
+    public void StopManualTrace()
+    {
+        if (!_isConnected()) return;
+        _sendToServer(new Packet(ClientActionCommand).WriteByte(2));
+        var pos = _game.Me.Position;
+        if (pos.IsValid)
+            _sendToServer(BuildMovePacket(pos));
+        _log?.Invoke("[Trace] Takip ve hareket durduruldu.");
+    }
+
     private void OnChatReceived(ChatMessage message)
     {
         if (!_active || !_settings.Enabled || !_isConnected())

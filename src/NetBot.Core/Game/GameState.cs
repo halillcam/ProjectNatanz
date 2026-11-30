@@ -86,16 +86,20 @@ public sealed class GameState
     public object InventoryLock { get; } = new();
     public object EntitiesLock { get; } = new();
     public object PartyLock { get; } = new();
+    public object SkillsLock { get; } = new();
 
+    public bool InGame { get; set; }
     public Character Me { get; } = new();
     public uint CurrentTargetId { get; set; }
     public byte InventorySize { get; set; }
     public Dictionary<byte, InventoryItem> Inventory { get; } = new();
+    public List<SkillInfo> LearnedResSkills { get; } = new();
     public List<PartyMember> Party { get; } = new();
     public Dictionary<uint, Entity> Entities { get; } = new();
 
     public event Action? CharacterChanged;
     public event Action? InventoryChanged;
+    public event Action? SkillsChanged;
     public event Action? EntitiesChanged;
     public event Action<Entity>? EntityStateChanged;
     public event Action<uint, uint>? EntityTargeted;
@@ -105,12 +109,19 @@ public sealed class GameState
 
     public void RaiseCharacterChanged() => CharacterChanged?.Invoke();
     public void RaiseInventoryChanged() => InventoryChanged?.Invoke();
+    public void RaiseSkillsChanged() => SkillsChanged?.Invoke();
     public void RaiseEntitiesChanged() => EntitiesChanged?.Invoke();
     public void RaiseEntityStateChanged(Entity entity) => EntityStateChanged?.Invoke(entity);
     public void RaiseEntityTargeted(uint casterUniqueId, uint targetUniqueId) => EntityTargeted?.Invoke(casterUniqueId, targetUniqueId);
     public void RaiseTargetChanged(Entity? target) => TargetChanged?.Invoke(target);
     public void RaisePartyChanged() => PartyChanged?.Invoke();
     public void RaiseChatReceived(ChatMessage message) => ChatReceived?.Invoke(message);
+
+    public List<SkillInfo> GetLearnedResSkillsSnapshot()
+    {
+        lock (SkillsLock)
+            return LearnedResSkills.ToList();
+    }
 
     public bool IsPartyMember(string? name)
     {

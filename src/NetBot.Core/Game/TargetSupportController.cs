@@ -12,13 +12,12 @@ public sealed record TargetSupportStatus(
 
 /// <summary>
 /// Yedekli (1. ve 2. Master) Target Support otomasyon modülü.
-/// <see cref="AlwaysActiveWhenConnected"/> false olduğu için Botu Başlat ile devreye girer,
-/// Botu Durdur ile durur.
+/// mBot tarzı Min/Max hedef alma gecikmesi, hedef değiştirme soğuma süresi ve metre cinsinden menzil uygular.
+/// <see cref="AlwaysActiveWhenConnected"/> false olduğu için Botu Başlat ile devreye girer, Botu Durdur ile durur.
 /// </summary>
 public sealed class TargetSupportController : IBotModule
 {
     private const ushort ClientSelectTarget = 0x7045;
-    private const int DuplicateTargetCooldownMs = 800;
 
     private readonly GameState _game;
     private readonly TargetSupportSettings _settings;
@@ -35,6 +34,7 @@ public sealed class TargetSupportController : IBotModule
     private string _lastTargetKind = "-";
     private uint _lastLockedTargetId;
     private long _lastLockTickMs;
+    private CancellationTokenSource? _pendingLockCts;
 
     public string Name => "Target Support";
     public bool AlwaysActiveWhenConnected => false;
@@ -63,8 +63,6 @@ public sealed class TargetSupportController : IBotModule
         _sendToServer = sendToServer;
         _log = log;
 
-        // Master durum göstergesi Bot dururken de canlı kalsın diye olayları dinler;
-        // ancak hedef seçme (0x7045) yalnızca _active == true (Botu Başlat) iken çalışır.
         _game.EntitiesChanged += RefreshMasterState;
         _game.EntityStateChanged += OnEntityStateChanged;
         _game.PartyChanged += RefreshMasterState;
@@ -89,6 +87,7 @@ public sealed class TargetSupportController : IBotModule
             _active = true;
             _lastLockedTargetId = 0;
             _lastLockTickMs = 0;
+            CancelPendingLock();
         }
         RefreshMasterState();
     }
@@ -96,8 +95,18 @@ public sealed class TargetSupportController : IBotModule
     public void Stop()
     {
         lock (_lock)
+        {
             _active = false;
+            CancelPendingLock();
+        }
         RefreshMasterState();
+    }
+
+    private void CancelPendingLock()
+    {
+        _pendingLockCts?.Cancel();
+        _pendingLockCts?.Dispose();
+        _pendingLockCts = null;
     }
 
     public void RefreshMasterState()
@@ -219,62 +228,104 @@ public sealed class TargetSupportController : IBotModule
         if (master == null || master.IsDead || master.UniqueId != casterUid)
             return;
 
-        // Kendi karakterimizi asla hedef alma.
+        if (!IsValidTarget(targetUid, out _))
+            return;
+
+        long now = Environment.TickCount64;
+        int switchCd = Math.Max(0, _settings.SwitchCooldownMs);
+        int minDelay = Math.Max(0, _settings.MinDelayMs);
+        int maxDelay = Math.Max(minDelay, _settings.MaxDelayMs);
+        int delay = maxDelay > minDelay ? Random.Shared.Next(minDelay, maxDelay + 1) : minDelay;
+
+        CancellationToken ct;
+        lock (_lock)
+        {
+            if (_lastLockedTargetId == targetUid && now - _lastLockTickMs < Math.Max(800, switchCd))
+                return;
+            if (_lastLockedTargetId != 0 && _lastLockedTargetId != targetUid && now - _lastLockTickMs < switchCd)
+                return;
+
+            CancelPendingLock();
+            if (delay == 0)
+            {
+                CommitTargetLockLocked(targetUid, master.Name);
+                return;
+            }
+
+            _pendingLockCts = new CancellationTokenSource();
+            ct = _pendingLockCts.Token;
+        }
+
+        string capturedMaster = master.Name;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(delay, ct);
+                lock (_lock)
+                {
+                    if (ct.IsCancellationRequested || !_active || !_settings.Enabled || !_isConnected())
+                        return;
+                    CommitTargetLockLocked(targetUid, capturedMaster);
+                }
+            }
+            catch (OperationCanceledException) { }
+        });
+    }
+
+    private bool IsValidTarget(uint targetUid, out Entity? target)
+    {
+        target = null;
         if (targetUid == _game.Me.UniqueId)
-            return;
+            return false;
 
-        var target = _game.FindEntityById(targetUid);
+        target = _game.FindEntityById(targetUid);
         if (target == null || target.IsDead)
-            return;
+            return false;
 
-        // Partideki dost oyuncuları asla hedef alma.
         if (target.IsPlayer && _game.IsPartyMember(target.Name))
-            return;
+            return false;
 
-        // PvP / PvE filtresi
         if (_settings.PlayersOnly)
         {
-            if (!target.IsPlayer)
-                return;
+            if (!target.IsPlayer) return false;
         }
         else
         {
-            if (!target.IsPlayer && !target.IsMob)
-                return;
+            if (!target.IsPlayer && !target.IsMob) return false;
         }
 
-        // Menzil kontrolü
+        int maxMeters = Math.Max(5, _settings.MaxRangeMeters);
         if (_game.Me.Position.IsValid && target.Position.IsValid)
         {
             float dist = _game.Me.Position.DistanceTo(target.Position);
-            if (dist > _settings.MaxRange)
-                return;
+            if (dist > maxMeters)
+                return false;
         }
 
-        long now = Environment.TickCount64;
+        return true;
+    }
+
+    private void CommitTargetLockLocked(uint targetUid, string masterName)
+    {
+        if (!IsValidTarget(targetUid, out var target) || target == null)
+            return;
+
         string targetKind = target.IsPlayer ? "Oyuncu" : "Mob";
         string targetName = string.IsNullOrEmpty(target.Name) ? $"0x{target.UniqueId:X8}" : target.Name;
-        TargetSupportStatus statusSnapshot;
 
-        lock (_lock)
-        {
-            if (_lastLockedTargetId == targetUid && now - _lastLockTickMs < DuplicateTargetCooldownMs)
-                return;
+        _lastLockedTargetId = targetUid;
+        _lastLockTickMs = Environment.TickCount64;
+        _lastTargetName = targetName;
+        _lastTargetKind = targetKind;
+        var snapshot = new TargetSupportStatus(_activeMasterName, _masterStatusText, _usingBackup, _lastTargetName, _lastTargetKind);
 
-            _lastLockedTargetId = targetUid;
-            _lastLockTickMs = now;
-            _lastTargetName = targetName;
-            _lastTargetKind = targetKind;
-            statusSnapshot = new TargetSupportStatus(_activeMasterName, _masterStatusText, _usingBackup, _lastTargetName, _lastTargetKind);
-        }
-
-        // 0x7045 hedef seçme paketini gönder (sunucu 0xB045 ile istemci arayüzünü de günceller)
         _sendToServer(new Packet(ClientSelectTarget).WriteUInt(targetUid));
         _game.CurrentTargetId = targetUid;
         _game.RaiseTargetChanged(target);
 
-        _log?.Invoke($"[TargetSupport] Hedef kilitlendi: {targetName} ({targetKind}, UID 0x{targetUid:X8}) — Master: {master.Name}");
-        StatusChanged?.Invoke(statusSnapshot);
+        _log?.Invoke($"[TargetSupport] Hedef kilitlendi: {targetName} ({targetKind}, UID 0x{targetUid:X8}) — Master: {masterName}");
+        StatusChanged?.Invoke(snapshot);
     }
 
     public void Dispose()

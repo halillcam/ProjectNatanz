@@ -223,6 +223,7 @@ public sealed class AgentPacketHandler
         me.Hp = hp;
         me.Mp = mp;
         me.BadStatus = 0;
+        _game.InGame = true;
 
         // Yeni bölge/teleport yüklendiğinde eski çevredeki varlıkları temizle.
         lock (_game.EntitiesLock)
@@ -235,26 +236,28 @@ public sealed class AgentPacketHandler
 
         if (data.Length < 62) return;
         p.Position = 60;
-        ParseInventory(p);
+        if (ParseInventory(p, out var db) && db != null)
+            ParseAvatarMasteriesAndSkills(p, db);
     }
 
-    private void ParseInventory(Packet p)
+    private bool ParseInventory(Packet p, out ItemDatabase? db)
     {
         byte invSize = p.ReadByte();
         byte itemCount = p.ReadByte();
         _game.InventorySize = invSize;
 
-        var db = _getItemDb?.Invoke();
+        db = _getItemDb?.Invoke();
         if (db == null || db.Count == 0)
         {
             Log?.Invoke("Envanter ayrıştırılamadı: Media.pk2 eşya veritabanı yüklü değil.");
-            return;
+            return false;
         }
 
+        bool fullInventoryParsed = true;
         var parsed = new Dictionary<byte, InventoryItem>(itemCount);
         for (int i = 0; i < itemCount; i++)
         {
-            if (p.Remaining < 9) break;
+            if (p.Remaining < 9) { fullInventoryParsed = false; break; }
             byte slot = p.ReadByte();
             uint rentType = p.ReadUInt();
             switch (rentType)
@@ -274,6 +277,7 @@ public sealed class AgentPacketHandler
             if (!db.TryGet(refId, out var meta))
             {
                 Log?.Invoke($"Envanter ayrıştırma durdu: bilinmeyen RefItemID={refId} (slot {slot}, sıra {i}/{itemCount}).");
+                fullInventoryParsed = false;
                 break;
             }
 
@@ -343,6 +347,76 @@ public sealed class AgentPacketHandler
         int puri = _game.CountConsumableSlots(ConsumableKind.PurificationPill);
         int ret = _game.CountConsumableSlots(ConsumableKind.ReturnScroll);
         Log?.Invoke($"Envanter yüklendi ({parsed.Count}/{itemCount}): HP:{hp}, MP:{mp}, Vigor:{vigor}, Uni:{uni}, Puri:{puri}, Return:{ret} slot.");
+        return fullInventoryParsed;
+    }
+
+    private void ParseAvatarMasteriesAndSkills(Packet p, ItemDatabase db)
+    {
+        if (p.Remaining < 4) return;
+
+        // Avatar envanteri
+        p.ReadByte(); // AvatarInventorySize
+        byte avatarCount = p.ReadByte();
+        for (int i = 0; i < avatarCount; i++)
+        {
+            if (p.Remaining < 9) return;
+            p.ReadByte(); // slot
+            uint rentType = p.ReadUInt();
+            switch (rentType)
+            {
+                case 1: p.ReadUShort(); p.ReadUInt(); p.ReadUInt(); break;
+                case 2: p.ReadUShort(); p.ReadUShort(); p.ReadUInt(); break;
+                case 3: p.ReadUShort(); p.ReadUShort(); p.ReadUInt(); p.ReadUInt(); p.ReadUInt(); break;
+            }
+            p.ReadUInt(); // refId
+            if (p.Remaining < 16) return;
+            p.ReadByte();  // optLevel
+            p.ReadULong(); // variance
+            p.ReadUInt();  // durability
+            byte magCount = p.ReadByte();
+            for (int m = 0; m < magCount; m++) { p.ReadUInt(); p.ReadUInt(); }
+            p.ReadByte();
+            byte b1 = p.ReadByte();
+            for (int b = 0; b < b1; b++) { p.ReadByte(); p.ReadUInt(); p.ReadUInt(); }
+            p.ReadByte();
+            byte b2 = p.ReadByte();
+            for (int b = 0; b < b2; b++) { p.ReadByte(); p.ReadUInt(); p.ReadUInt(); }
+        }
+
+        if (p.Remaining < 2) return;
+        p.ReadByte(); // Unk (0)
+
+        // Masteries
+        while (p.Remaining >= 1 && p.ReadByte() == 1)
+        {
+            if (p.Remaining < 5) return;
+            p.ReadUInt(); // MasteryId
+            p.ReadByte(); // Level
+        }
+
+        if (p.Remaining < 1) return;
+        p.ReadByte(); // Unk (0)
+
+        // Öğrenilmiş Skiller
+        var learnedRes = new List<SkillInfo>();
+        while (p.Remaining >= 1 && p.ReadByte() == 1)
+        {
+            if (p.Remaining < 5) break;
+            uint skillId = p.ReadUInt();
+            byte enabled = p.ReadByte();
+            if (enabled != 0 && db.TryGetResSkill(skillId, out var resInfo))
+                learnedRes.Add(resInfo);
+        }
+
+        lock (_game.SkillsLock)
+        {
+            _game.LearnedResSkills.Clear();
+            _game.LearnedResSkills.AddRange(learnedRes.OrderBy(s => s.Id));
+        }
+        _game.RaiseSkillsChanged();
+
+        if (learnedRes.Count > 0)
+            Log?.Invoke($"Açık Res skilleri bulundu ({learnedRes.Count}): {string.Join(", ", learnedRes.Select(s => s.DisplayName))}");
     }
 
     // =========================================================

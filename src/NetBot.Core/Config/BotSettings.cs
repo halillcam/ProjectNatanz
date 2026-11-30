@@ -95,6 +95,11 @@ public sealed class BotSettings
         Protection.UseUniversalPill = sp.UseUniversalPill;
         Protection.UsePurificationPill = sp.UsePurificationPill;
         Protection.PotionCooldownMs = sp.PotionCooldownMs;
+        Protection.UseDelayMs = sp.UseDelayMs;
+        Protection.UseDelayJitterMs = sp.UseDelayJitterMs;
+        Protection.AlertOnPlayerAttack = sp.AlertOnPlayerAttack;
+        Protection.PlayerAttackSoundPath = sp.PlayerAttackSoundPath;
+        Protection.AlertVolumePercent = sp.AlertVolumePercent;
 
         var sc = source.PartyCommand;
         PartyCommand.Enabled = sc.Enabled;
@@ -106,6 +111,9 @@ public sealed class BotSettings
         PartyCommand.AllowStop = sc.AllowStop;
         PartyCommand.AllowSit = sc.AllowSit;
         PartyCommand.AllowReturn = sc.AllowReturn;
+        PartyCommand.AutoResEnabled = sc.AutoResEnabled;
+        PartyCommand.SelectedResSkillId = sc.SelectedResSkillId;
+        PartyCommand.ResRangeMeters = sc.ResRangeMeters;
         PartyCommand.EnsureMigrated();
 
         var st = source.TargetSupport;
@@ -113,6 +121,10 @@ public sealed class BotSettings
         TargetSupport.PrimaryMaster = st.PrimaryMaster;
         TargetSupport.BackupMaster = st.BackupMaster;
         TargetSupport.MaxRange = st.MaxRange;
+        TargetSupport.MaxRangeMeters = st.MaxRangeMeters;
+        TargetSupport.MinDelayMs = st.MinDelayMs;
+        TargetSupport.MaxDelayMs = st.MaxDelayMs;
+        TargetSupport.SwitchCooldownMs = st.SwitchCooldownMs;
         TargetSupport.PlayersOnly = st.PlayersOnly;
         TargetSupport.ReturnToPrimaryWhenAlive = st.ReturnToPrimaryWhenAlive;
     }
@@ -159,6 +171,16 @@ public sealed class ProtectionSettings
     public bool UsePurificationPill { get; set; } = false;
     /// <summary>Aynı tip pot iki kez basılmasın diye bekleme süresi (ms).</summary>
     public int PotionCooldownMs { get; set; } = 1000;
+    /// <summary>Pot/Pill kullanım gecikmesi (ms).</summary>
+    public int UseDelayMs { get; set; } = 250;
+    /// <summary>Gecikmeye eklenecek rastgele sapma (0..ms).</summary>
+    public int UseDelayJitterMs { get; set; } = 120;
+    /// <summary>Bir oyuncu karakterimize saldırdığında sesli uyarı çalsın mı.</summary>
+    public bool AlertOnPlayerAttack { get; set; } = false;
+    /// <summary>Uyarı için seçilen .wav veya .mp3 dosya yolu.</summary>
+    public string PlayerAttackSoundPath { get; set; } = "";
+    /// <summary>Uyarı ses seviyesi (%0 - %100).</summary>
+    public int AlertVolumePercent { get; set; } = 80;
 }
 
 public sealed class PartyCommandSettings
@@ -175,6 +197,12 @@ public sealed class PartyCommandSettings
     public bool AllowStop { get; set; } = true;
     public bool AllowSit { get; set; } = true;
     public bool AllowReturn { get; set; } = true;
+    /// <summary>Bot aktifken ölen parti üyelerini otomatik canlandır.</summary>
+    public bool AutoResEnabled { get; set; } = false;
+    /// <summary>Kullanılacak Force/Cleric Res skili ID'si (0 = en yüksek açık Res).</summary>
+    public uint SelectedResSkillId { get; set; } = 0;
+    /// <summary>Otomatik Res menzili (metre).</summary>
+    public int ResRangeMeters { get; set; } = 30;
 
     public void EnsureMigrated()
     {
@@ -218,8 +246,16 @@ public sealed class TargetSupportSettings
     public bool Enabled { get; set; }
     public string PrimaryMaster { get; set; } = "";
     public string BackupMaster { get; set; } = "";
-    /// <summary>Master'ın hedefi bu menzildeyse hedef alınır (oyun birimi).</summary>
+    /// <summary>Eski menzil alanı (geriye dönük uyumluluk).</summary>
     public int MaxRange { get; set; } = 500;
+    /// <summary>Maksimum hedef menzili (metre, varsayılan 30m).</summary>
+    public int MaxRangeMeters { get; set; } = 30;
+    /// <summary>Hedef alma minimum gecikmesi (ms).</summary>
+    public int MinDelayMs { get; set; } = 350;
+    /// <summary>Hedef alma maksimum gecikmesi (ms).</summary>
+    public int MaxDelayMs { get; set; } = 850;
+    /// <summary>Hedef değiştirme soğuma süresi (ms).</summary>
+    public int SwitchCooldownMs { get; set; } = 1200;
     /// <summary>İşaretliyse yalnızca oyuncu hedefleri kilitlenir, mob hedefleri yoksayılır.</summary>
     public bool PlayersOnly { get; set; } = false;
     /// <summary>1. Target Master canlanıp alana döndüğünde otomatik geri geçilsin mi.</summary>

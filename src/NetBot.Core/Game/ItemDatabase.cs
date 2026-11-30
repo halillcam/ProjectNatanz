@@ -26,6 +26,28 @@ public sealed record CharacterObjInfo(
     public bool IsMob => TypeId1 == 1 && TypeId2 == 2 && TypeId3 == 1;
 }
 
+public sealed record SkillInfo(
+    uint Id,
+    string CodeName,
+    uint CooldownMs,
+    bool IsResSkill,
+    bool IsGroupRes)
+{
+    public string DisplayName
+    {
+        get
+        {
+            if (CodeName.StartsWith("SKILL_CH_WATER_RESURRECTION_", StringComparison.OrdinalIgnoreCase))
+                return $"Force Res ({CodeName["SKILL_CH_WATER_RESURRECTION_".Length..]}) [#{Id}]";
+            if (CodeName.StartsWith("SKILL_EU_CLERIC_REBIRTHA_", StringComparison.OrdinalIgnoreCase))
+                return $"Cleric Res ({CodeName["SKILL_EU_CLERIC_REBIRTHA_".Length..]}) [#{Id}]";
+            return $"{CodeName} [#{Id}]";
+        }
+    }
+
+    public override string ToString() => DisplayName;
+}
+
 public sealed record ItemInfo(
     uint Id,
     string CodeName,
@@ -80,12 +102,15 @@ public sealed class ItemDatabase
 
     private readonly Dictionary<uint, ItemInfo> _items = new();
     private readonly Dictionary<uint, CharacterObjInfo> _characters = new();
+    private readonly Dictionary<uint, SkillInfo> _resSkills = new();
 
     public int Count => _items.Count;
     public int CharacterCount => _characters.Count;
+    public int ResSkillCount => _resSkills.Count;
 
     public bool TryGet(uint refItemId, out ItemInfo info) => _items.TryGetValue(refItemId, out info!);
     public bool TryGetCharacter(uint refObjId, out CharacterObjInfo info) => _characters.TryGetValue(refObjId, out info!);
+    public bool TryGetResSkill(uint skillId, out SkillInfo info) => _resSkills.TryGetValue(skillId, out info!);
     public bool IsPlayerObj(uint refObjId) => _characters.TryGetValue(refObjId, out var c) && c.IsPlayer;
 
     public static ItemDatabase LoadFromMediaPk2(string mediaPk2Path, string key = "169841")
@@ -200,8 +225,89 @@ public sealed class ItemDatabase
             ParseCharacterDataText(text, db._characters);
         }
 
+        IEnumerable<string> skillFiles;
+        if (dir.TryGetValue("skilldata.txt", out var skillManifest) && skillManifest.Type == 2)
+        {
+            string manifestText = DecodeText(ReadEntry(skillManifest.Pos, skillManifest.Size));
+            skillFiles = manifestText
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim())
+                .Where(s => s.Length > 0 && dir.TryGetValue(s, out var e) && e.Type == 2);
+        }
+        else
+        {
+            skillFiles = dir
+                .Where(kv => kv.Value.Type == 2 &&
+                             kv.Key.StartsWith("skilldata_", StringComparison.OrdinalIgnoreCase) &&
+                             !kv.Key.EndsWith("enc.txt", StringComparison.OrdinalIgnoreCase))
+                .Select(kv => kv.Key);
+        }
+
+        foreach (var fileName in skillFiles)
+        {
+            var entry = dir[fileName];
+            byte[] raw = ReadEntry(entry.Pos, entry.Size);
+            if (raw.Length < 4 || raw[0] != 0xFF || raw[1] != 0xFE) continue;
+            string text = DecodeText(raw);
+            ParseResSkillsText(text, db._resSkills);
+        }
+
         return db;
     }
+
+    private static void ParseResSkillsText(string text, Dictionary<uint, SkillInfo> target)
+    {
+        var span = text.AsSpan();
+        int lineStart = 0;
+        while (lineStart < span.Length)
+        {
+            int nl = span[lineStart..].IndexOf('\n');
+            var line = nl < 0 ? span[lineStart..] : span.Slice(lineStart, nl);
+            lineStart = nl < 0 ? span.Length : lineStart + nl + 1;
+
+            if (line.Length < 20 || line[0] != '1' || line[1] != '\t')
+                continue;
+
+            int pos = 2;
+            uint id = 0;
+            string codeName = "";
+            uint cooldown = 4000;
+            bool valid = true;
+
+            for (int col = 1; col <= 14; col++)
+            {
+                int tab = pos < line.Length ? line[pos..].IndexOf('\t') : -1;
+                var field = tab < 0 ? line[pos..] : line.Slice(pos, tab);
+                if (tab < 0 && col < 14) { valid = false; break; }
+                pos = tab < 0 ? line.Length : pos + tab + 1;
+
+                switch (col)
+                {
+                    case 1:
+                        if (!uint.TryParse(field, out id)) valid = false;
+                        break;
+                    case 3:
+                        if (!IsResSkillCode(field)) { valid = false; break; }
+                        codeName = field.ToString();
+                        break;
+                    case 14:
+                        uint.TryParse(field.TrimEnd('\r'), out cooldown);
+                        break;
+                }
+                if (!valid) break;
+            }
+
+            if (valid && id != 0 && codeName.Length > 0)
+            {
+                bool isGroup = codeName.Contains("_GROUP_", StringComparison.OrdinalIgnoreCase);
+                target[id] = new SkillInfo(id, codeName, cooldown, IsResSkill: true, IsGroupRes: isGroup);
+            }
+        }
+    }
+
+    private static bool IsResSkillCode(ReadOnlySpan<char> code) =>
+        code.StartsWith("SKILL_CH_WATER_RESURRECTION_", StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith("SKILL_EU_CLERIC_REBIRTHA_", StringComparison.OrdinalIgnoreCase);
 
     private static void ParseCharacterDataText(string text, Dictionary<uint, CharacterObjInfo> target)
     {
