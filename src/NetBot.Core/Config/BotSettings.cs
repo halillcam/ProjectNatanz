@@ -1,0 +1,227 @@
+using System.Text.Json;
+
+namespace NetBot.Core.Config;
+
+/// <summary>Tüm bot ayarları. settings.json dosyasına kaydedilir.</summary>
+public sealed class BotSettings
+{
+    public LoginSettings Login { get; set; } = new();
+    public ProtectionSettings Protection { get; set; } = new();
+    public PartyCommandSettings PartyCommand { get; set; } = new();
+    public TargetSupportSettings TargetSupport { get; set; } = new();
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly object IoLock = new();
+
+    public static BotSettings Load(string path)
+    {
+        if (!File.Exists(path))
+            return new BotSettings();
+        var loaded = JsonSerializer.Deserialize<BotSettings>(File.ReadAllText(path), JsonOptions) ?? new BotSettings();
+        loaded.PartyCommand.EnsureMigrated();
+        return loaded;
+    }
+
+    public void Save(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string? dir = Path.GetDirectoryName(fullPath);
+        string json = JsonSerializer.Serialize(this, JsonOptions);
+        lock (IoLock)
+        {
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+            File.WriteAllText(fullPath, json);
+        }
+    }
+
+    public static string? GetProfilePath(string? characterName, string mainSettingsPath)
+    {
+        if (string.IsNullOrWhiteSpace(characterName))
+            return null;
+
+        var invalid = Path.GetInvalidFileNameChars();
+        var clean = new char[characterName.Trim().Length];
+        string trimmed = characterName.Trim();
+        for (int i = 0; i < trimmed.Length; i++)
+            clean[i] = Array.IndexOf(invalid, trimmed[i]) >= 0 ? '_' : trimmed[i];
+
+        string baseDir = Path.GetDirectoryName(Path.GetFullPath(mainSettingsPath)) ?? AppContext.BaseDirectory;
+        return Path.Combine(baseDir, "profiles", $"{new string(clean)}.json");
+    }
+
+    /// <summary>Hem ana settings.json dosyasına hem aktif karakter profiline yazar.</summary>
+    public string? SaveAll(string mainSettingsPath, string? characterName)
+    {
+        Save(mainSettingsPath);
+        string? profilePath = GetProfilePath(characterName, mainSettingsPath);
+        if (profilePath != null)
+            Save(profilePath);
+        return profilePath;
+    }
+
+    /// <summary>
+    /// Karakter profilini yükler (varsa ayarları yerinde uygular, true döner; yoksa mevcut ayarlarla oluşturur, false döner).
+    /// </summary>
+    public bool LoadOrCreateCharacterProfile(string mainSettingsPath, string characterName, out string profilePath)
+    {
+        profilePath = GetProfilePath(characterName, mainSettingsPath)
+            ?? throw new ArgumentException("Geçersiz karakter adı.", nameof(characterName));
+
+        if (File.Exists(profilePath))
+        {
+            var loaded = Load(profilePath);
+            CopyCharacterSettingsFrom(loaded);
+            return true;
+        }
+
+        Save(profilePath);
+        return false;
+    }
+
+    /// <summary>
+    /// Mevcut Protection/PartyCommand/TargetSupport nesne referanslarını bozmadan profil değerlerini kopyalar.
+    /// </summary>
+    public void CopyCharacterSettingsFrom(BotSettings source)
+    {
+        var sp = source.Protection;
+        Protection.UseHpPotion = sp.UseHpPotion;
+        Protection.HpPotionPercent = sp.HpPotionPercent;
+        Protection.UseMpPotion = sp.UseMpPotion;
+        Protection.MpPotionPercent = sp.MpPotionPercent;
+        Protection.UseVigorPotion = sp.UseVigorPotion;
+        Protection.VigorHpPercent = sp.VigorHpPercent;
+        Protection.VigorMpPercent = sp.VigorMpPercent;
+        Protection.UseUniversalPill = sp.UseUniversalPill;
+        Protection.UsePurificationPill = sp.UsePurificationPill;
+        Protection.PotionCooldownMs = sp.PotionCooldownMs;
+
+        var sc = source.PartyCommand;
+        PartyCommand.Enabled = sc.Enabled;
+        PartyCommand.CommanderName = sc.CommanderName;
+        PartyCommand.Commanders = new List<string>(sc.Commanders);
+        PartyCommand.MaxRange = sc.MaxRange;
+        PartyCommand.AllowTrace = sc.AllowTrace;
+        PartyCommand.AllowMove = sc.AllowMove;
+        PartyCommand.AllowStop = sc.AllowStop;
+        PartyCommand.AllowSit = sc.AllowSit;
+        PartyCommand.AllowReturn = sc.AllowReturn;
+        PartyCommand.EnsureMigrated();
+
+        var st = source.TargetSupport;
+        TargetSupport.Enabled = st.Enabled;
+        TargetSupport.PrimaryMaster = st.PrimaryMaster;
+        TargetSupport.BackupMaster = st.BackupMaster;
+        TargetSupport.MaxRange = st.MaxRange;
+        TargetSupport.PlayersOnly = st.PlayersOnly;
+        TargetSupport.ReturnToPrimaryWhenAlive = st.ReturnToPrimaryWhenAlive;
+    }
+}
+
+public sealed class LoginSettings
+{
+    /// <summary>sro_client.exe dosyasının tam yolu.</summary>
+    public string ClientPath { get; set; } = "";
+    /// <summary>sro_client.exe argümanları. vSRO 1.188 için "0 /22 0 0" (22 = locale).</summary>
+    public string ClientArguments { get; set; } = "0 /22 0 0";
+    /// <summary>Gerçek gateway sunucusunun adresi (IP veya host).</summary>
+    public string GatewayHost { get; set; } = "";
+    /// <summary>Gerçek gateway portu.</summary>
+    public int GatewayPort { get; set; } = 7001;
+    /// <summary>Paketleri logs klasörüne kaydet (paket yapısı çözmek için).</summary>
+    public bool LogPackets { get; set; }
+    /// <summary>Bot'un client için dinleyeceği yerel gateway portu.</summary>
+    public int LocalGatewayPort { get; set; } = 7001;
+    /// <summary>Bot'un client için dinleyeceği yerel agent portu.</summary>
+    public int LocalAgentPort { get; set; } = 16001;
+    /// <summary>Windows netsh interface portproxy yönlendirmesi açılsın mı.</summary>
+    public bool UsePortProxy { get; set; } = false;
+    /// <summary>netsh portproxy dinleme IPv4 adresi (ör. 127.0.0.1 veya loopback alias IP).</summary>
+    public string PortProxyListenAddress { get; set; } = "127.0.0.1";
+    /// <summary>Client'ın bağlandığı sunucu alan adı (hosts yönlendirmesi için).</summary>
+    public string GatewayDomain { get; set; } = "";
+    /// <summary>Başlatırken Windows hosts dosyasına geçici 127.0.0.1 kaydı eklensin mi.</summary>
+    public bool UseHostsRedirect { get; set; } = true;
+    /// <summary>Client'ın bağlandığı hedef portları pktmon SYN + GetExtendedTcpTable ile logla.</summary>
+    public bool MonitorClientPorts { get; set; } = true;
+}
+
+public sealed class ProtectionSettings
+{
+    public bool UseHpPotion { get; set; } = true;
+    public int HpPotionPercent { get; set; } = 70;
+    public bool UseMpPotion { get; set; } = true;
+    public int MpPotionPercent { get; set; } = 50;
+    public bool UseVigorPotion { get; set; } = true;
+    public int VigorHpPercent { get; set; } = 40;
+    public int VigorMpPercent { get; set; } = 30;
+    public bool UseUniversalPill { get; set; } = true;
+    public bool UsePurificationPill { get; set; } = false;
+    /// <summary>Aynı tip pot iki kez basılmasın diye bekleme süresi (ms).</summary>
+    public int PotionCooldownMs { get; set; } = 1000;
+}
+
+public sealed class PartyCommandSettings
+{
+    public bool Enabled { get; set; }
+    /// <summary>Eski tekli komutan alanı (geriye dönük uyumluluk için korunur).</summary>
+    public string CommanderName { get; set; } = "";
+    /// <summary>CMD yetkisi verilen tüm komutan adları (parti içi veya dışı).</summary>
+    public List<string> Commanders { get; set; } = new();
+    /// <summary>Komut sadece bu menzilde (oyun birimi) çalışır.</summary>
+    public int MaxRange { get; set; } = 1000;
+    public bool AllowTrace { get; set; } = true;
+    public bool AllowMove { get; set; } = true;
+    public bool AllowStop { get; set; } = true;
+    public bool AllowSit { get; set; } = true;
+    public bool AllowReturn { get; set; } = true;
+
+    public void EnsureMigrated()
+    {
+        if (!string.IsNullOrWhiteSpace(CommanderName) &&
+            !Commanders.Any(n => n.Equals(CommanderName.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            Commanders.Add(CommanderName.Trim());
+        }
+    }
+
+    public bool IsCommander(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        EnsureMigrated();
+        return Commanders.Any(c => c.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    public bool AddCommander(string name)
+    {
+        string trimmed = name.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return false;
+        EnsureMigrated();
+        if (Commanders.Any(c => c.Equals(trimmed, StringComparison.OrdinalIgnoreCase)))
+            return false;
+        Commanders.Add(trimmed);
+        CommanderName = Commanders[0];
+        return true;
+    }
+
+    public bool RemoveCommander(string name)
+    {
+        EnsureMigrated();
+        int removed = Commanders.RemoveAll(c => c.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase));
+        CommanderName = Commanders.Count > 0 ? Commanders[0] : "";
+        return removed > 0;
+    }
+}
+
+public sealed class TargetSupportSettings
+{
+    public bool Enabled { get; set; }
+    public string PrimaryMaster { get; set; } = "";
+    public string BackupMaster { get; set; } = "";
+    /// <summary>Master'ın hedefi bu menzildeyse hedef alınır (oyun birimi).</summary>
+    public int MaxRange { get; set; } = 500;
+    /// <summary>İşaretliyse yalnızca oyuncu hedefleri kilitlenir, mob hedefleri yoksayılır.</summary>
+    public bool PlayersOnly { get; set; } = false;
+    /// <summary>1. Target Master canlanıp alana döndüğünde otomatik geri geçilsin mi.</summary>
+    public bool ReturnToPrimaryWhenAlive { get; set; } = true;
+}
