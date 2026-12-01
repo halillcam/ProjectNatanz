@@ -1,4 +1,5 @@
 using System.Reflection;
+using NetBot.App.Ui;
 using NetBot.Core.Config;
 using NetBot.Core.Game;
 using NetBot.Core.Launch;
@@ -7,13 +8,15 @@ using NetBot.Core.Network;
 namespace NetBot.App;
 
 /// <summary>
-/// phBot düzeni: Sol ikonlu dikey menü + sağ içerik paneli + alt sabit log ve aksiyon butonları.
-/// Sayfa kurucuları <c>MainForm.Pages.cs</c> içindedir.
+/// Project Natanz v2.2 kabuğu: daraltılabilir sol menü + üst durum çubuğu + kaydırılabilir sayfa alanı +
+/// alt dock (log konsolu ve aksiyon düğmeleri). Sayfa kurucuları <c>MainForm.Pages.cs</c> içindedir.
 /// </summary>
 public sealed partial class MainForm : Form
 {
     private const string SettingsFile = "settings.json";
-    private const string AppTitle = "CapCut Video Capture";
+    private const int MaxLogEntries = 5000;
+
+    private static string AppTitle => L.T("app.title");
 
     private readonly BotSettings _settings = BotSettings.Load(SettingsFile);
     private readonly GameState _game = new();
@@ -46,61 +49,63 @@ public sealed partial class MainForm : Form
     private DateTime? _botStartedAt;
     private DateTime? _clientStartedAt;
     private DateTime? _inGameSince;
-    private string _connectionText = "Bekliyor";
+    private string _connectionText = L.T("conn.waiting");
+    private Color _connectionColor = Theme.OnSurfaceVariant;
     private volatile bool _entitiesDirty = true;
     private volatile bool _inventoryDirty = true;
     private volatile bool _skillsDirty = true;
 
     // Sistem tepsisi: gizli durum yalnızca tepsiden "Botu Göster" / çift tıkla kaldırılır.
     private readonly NotifyIcon _trayIcon;
-    private readonly ToolStripMenuItem _trayToggleBot = new("Botu Gizle");
-    private readonly ToolStripMenuItem _trayToggleClient = new("Client'ı Gizle");
+    private readonly ToolStripMenuItem _trayToggleBot = new(L.T("tray.hideBot"));
+    private readonly ToolStripMenuItem _trayToggleClient = new(L.T("tray.hideClient"));
     private bool _isBotHidden;
 
-    // Düzen
-    private readonly SroNavList _nav = new() { Dock = DockStyle.Fill };
-    private readonly Panel _contentHost = new() { Dock = DockStyle.Fill, BackColor = DarkTheme.Bg, Padding = new Padding(6, 6, 4, 4) };
+    // Kabuk
+    private readonly NSidebar _sidebar = new(L.T("app.title"), L.T("app.tagline"), L.T("app.version"));
+    private readonly NStatusBar _statusBar = new() { Dock = DockStyle.Top };
+    private readonly NFill _pageHost = new() { Dock = DockStyle.Fill, BackColor = Theme.Background };
+    private readonly List<NScrollHost> _pages = new();
 
-    // Alt sabit alan
-    private readonly RichTextBox _log = new()
+    // Alt dock: log
+    private enum LogKind { Normal, Warning, Alarm, Network, NetAudit }
+    private sealed record LogEntry(DateTime Time, string Text, LogKind Kind);
+    private readonly List<LogEntry> _logEntries = new();
+    private readonly NListView _log = new()
     {
-        Dock = DockStyle.Fill,
-        ReadOnly = true,
-        DetectUrls = false,
-        WordWrap = false,
-        ScrollBars = RichTextBoxScrollBars.Vertical,
-        BackColor = DarkTheme.LogBg,
-        ForeColor = DarkTheme.Text,
-        Font = DarkTheme.MonoFont,
+        Dividers = false,
+        StickToBottom = true,
+        Font = Theme.Mono,
     };
-    private readonly SroButton _clientStartButton = NewActionButton("Client Başlat", DarkTheme.TabActiveTop);
-    private readonly SroButton _botStartButton = NewActionButton("Botu Başlat", DarkTheme.Success);
-    private readonly SroButton _clientKillButton = NewActionButton("Client Kapat", null);
-    private readonly SroButton _botStopButton = NewActionButton("Botu Durdur", DarkTheme.Danger);
-    private readonly SroButton _clientHideButton = NewActionButton("Client Gizle", null);
-    private readonly SroButton _townButton = NewActionButton("Şehre Dön", DarkTheme.Warning);
-    private readonly SroButton _saveSettingsButton = NewActionButton("Ayarları Kaydet", null);
-    private readonly Label _botStatusLabel = new()
-    {
-        AutoSize = false,
-        Dock = DockStyle.Fill,
-        TextAlign = ContentAlignment.MiddleCenter,
-        Text = "Bot: Durduruldu",
-        ForeColor = DarkTheme.Danger,
-        Font = DarkTheme.BoldFont,
-    };
+    private readonly NTextBox _logSearch = new("", L.T("log.search"), Glyphs.Search) { Width = Theme.Px(190) };
+    private readonly List<NChip> _logChips = new();
+    private int _logFilter; // 0 tümü, 1 uyarı, 2 alarm, 3 ağ
+
+    // Alt dock: aksiyonlar
+    private readonly NButton _clientStartButton = new(L.T("act.startClient"), Glyphs.Launch);
+    private readonly NButton _clientKillButton = new(L.T("act.closeClient"), Glyphs.Close, ButtonKind.DangerOutline);
+    private readonly NButton _clientHideButton = new(L.T("act.hideClient"), Glyphs.Hide);
+    private readonly NButton _townButton = new(L.T("act.town"), Glyphs.Home);
+    private readonly NButton _botStartButton = new(L.T("act.startBot"), Glyphs.Play, ButtonKind.Success);
+    private readonly NButton _botStopButton = new(L.T("act.stopBot"), Glyphs.Stop, ButtonKind.Danger);
+    private readonly NButton _saveSettingsButton = new(L.T("act.save"), Glyphs.Save, ButtonKind.Primary);
 
     public MainForm()
     {
         SuspendLayout();
         DoubleBuffered = true;
         Text = AppTitle;
-        MinimumSize = new Size(1000, 720);
-        ClientSize = new Size(1090, 780);
-        BackColor = DarkTheme.Bg;
-        ForeColor = DarkTheme.Text;
-        Font = DarkTheme.UiFont;
+        MinimumSize = new Size(Theme.Px(1000), Theme.Px(720));
+        ClientSize = new Size(Theme.Px(1280), Theme.Px(860));
+        BackColor = Theme.Background;
+        ForeColor = Theme.OnSurface;
+        Font = Theme.Body;
         StartPosition = FormStartPosition.CenterScreen;
+        if (Theme.Rtl)
+        {
+            RightToLeft = RightToLeft.Yes;
+            RightToLeftLayout = true;
+        }
 
         _appIcon = LoadAppIcon();
         if (_appIcon != null)
@@ -149,9 +154,6 @@ public sealed partial class MainForm : Form
         try
         {
             BuildLayout();
-            DarkTheme.ApplyRecursive(this);
-            FitCards(_contentHost);
-            DarkTheme.EnableDoubleBufferRecursive(this);
         }
         finally
         {
@@ -164,6 +166,7 @@ public sealed partial class MainForm : Form
         _game.SkillsChanged += () => _skillsDirty = true;
         _game.EntitiesChanged += () => _entitiesDirty = true;
         _game.PartyChanged += () => RunOnUi(RefreshParty);
+        _game.ChatReceived += m => RunOnUi(() => AddChatMessage(m));
 
         _uiTimer.Tick += (_, _) => OnUiTimer();
         _uiTimer.Start();
@@ -203,13 +206,17 @@ public sealed partial class MainForm : Form
         RefreshCommandersList();
         RefreshResSkillsCombo();
         RefreshTargetMasters();
-        RefreshTargetMobList();
         RefreshSkillLists();
         RefreshPotCombos();
         RefreshTargetSupportStatus(_targetSupport.CurrentStatus);
         RefreshBotControls(_engine.IsRunning);
+        SetConnectionStatus(_connectionText, Theme.OnSurfaceVariant);
         RefreshCharacter();
+        StartDemoIfRequested();
     }
+
+    /// <summary>DEBUG derlemesinde <c>--demo</c> örnek verisi (MainForm.Demo.cs); Release'te boş.</summary>
+    partial void StartDemoIfRequested();
 
     protected override CreateParams CreateParams
     {
@@ -224,7 +231,13 @@ public sealed partial class MainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        DarkTheme.ApplyDarkTitleBar(Handle);
+        Theme.ApplyDarkTitleBar(Handle);
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        using var b = new SolidBrush(Theme.Background);
+        e.Graphics.FillRectangle(b, ClientRectangle);
     }
 
     /// <summary>
@@ -264,138 +277,191 @@ public sealed partial class MainForm : Form
         }
     }
 
-    // ---------------- Düzen: Sol menü + içerik + alt alan ----------------
+    // ---------------- Düzen: Sol menü + üst durum + sayfa + alt dock ----------------
     private void BuildLayout()
     {
-        var pages = new List<NavItem>
+        var pages = new List<(NavEntry Nav, Control Page)>
         {
-            new("", "İstatistikler & Durum", BuildStatsPage()),
-            new("", "Silkroad Bağlantısı", BuildConnectionPage()),
-            new("", "Koruma", BuildProtectionPage()),
-            new("", "Kasılma & Saldırı", BuildAttackPage()),
-            new("", "Toplama Filtresi", BuildPickupPage()),
-            new("", "Parti & CMD", BuildPartyPage()),
-            new("", "Target Support", BuildTargetSupportPage()),
-            new("", "Ses & Uyarılar", BuildSoundPage()),
-            new("", "Ekstra (Kale & Unique)", BuildExtraPage()),
+            (new(Glyphs.Dashboard, L.T("nav.dashboard")), BuildStatsPage()),
+            (new(Glyphs.Connection, L.T("nav.connection")), BuildConnectionPage()),
+            (new(Glyphs.Shield, L.T("nav.protection")), BuildProtectionPage()),
+            (new(Glyphs.Attack, L.T("nav.attack")), BuildAttackPage()),
+            (new(Glyphs.Pickup, L.T("nav.pickup")), BuildPickupPage()),
+            (new(Glyphs.Party, L.T("nav.party")), BuildPartyPage()),
+            (new(Glyphs.Target, L.T("nav.target")), BuildTargetSupportPage()),
+            (new(Glyphs.Chat, L.T("nav.chat")), BuildChatPage()),
+            (new(Glyphs.Alert, L.T("nav.sounds")), BuildSoundPage()),
+            (new(Glyphs.Extra, L.T("nav.extra")), BuildExtraPage()),
+            (new(Glyphs.Settings, L.T("nav.settings")), BuildSettingsPage()),
         };
 
-        foreach (var item in pages)
+        foreach (var (nav, page) in pages)
         {
-            item.Page.Dock = DockStyle.Fill;
-            item.Page.Visible = false;
-            _contentHost.Controls.Add(item.Page);
-            _nav.Items.Add(item);
+            var host = new NScrollHost { BackColor = Theme.Background, Padding = Padding.Empty };
+            host.Content = page;
+            host.Visible = false;
+            _pages.Add(host);
+            _pageHost.Controls.Add(host);
+            _sidebar.AddItem(nav);
         }
 
-        _nav.SelectedIndexChanged += (_, _) =>
-        {
-            if (_nav.SelectedItem is not NavItem sel) return;
-            _contentHost.SuspendLayout();
-            foreach (var item in pages)
-                item.Page.Visible = ReferenceEquals(item, sel);
-            sel.Page.BringToFront();
-            _contentHost.ResumeLayout(true);
-        };
+        _sidebar.Dock = Theme.Rtl ? DockStyle.Right : DockStyle.Left;
+        _sidebar.Width = NSidebar.ExpandedWidth;
+        _sidebar.CollapseTooltip = L.T("nav.collapse");
+        _sidebar.ExpandTooltip = L.T("nav.expand");
+        _sidebar.Language.SelectedIndex = 0;
+        _sidebar.Language.DisabledOptions.Add(1);
+        _sidebar.Language.DisabledOptions.Add(2);
+        _sidebar.SelectedIndexChanged += (_, _) => ShowPage(_sidebar.SelectedIndex);
+        _sidebar.CollapsedChanged += (_, _) => _sidebarCollapsedToggle?.Invoke();
+
+        _statusBar.HpLabel = L.T("status.hp");
+        _statusBar.MpLabel = L.T("status.mp");
+        _statusBar.ZerkLabel = L.T("status.zerk");
+
         int startPage = 0;
         var args = Environment.GetCommandLineArgs();
         int pageArg = Array.IndexOf(args, "--page");
         if (pageArg >= 0 && pageArg + 1 < args.Length && int.TryParse(args[pageArg + 1], out int pg))
             startPage = Math.Clamp(pg, 0, pages.Count - 1);
-        _nav.SelectedIndex = startPage;
+        if (args.Contains("--collapsed")) _sidebar.Collapsed = true;
 
-        var navWrap = new Panel
-        {
-            Dock = DockStyle.Left,
-            Width = 205,
-            BackColor = DarkTheme.Surface,
-            Padding = new Padding(1),
-        };
-        navWrap.Paint += (_, e) =>
-        {
-            using var pen = new Pen(DarkTheme.Border);
-            e.Graphics.DrawRectangle(pen, 0, 0, navWrap.Width - 1, navWrap.Height - 1);
-        };
-        navWrap.Controls.Add(_nav);
+        var main = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Background };
+        main.Controls.Add(_pageHost);
+        main.Controls.Add(BuildBottomDock());
+        main.Controls.Add(_statusBar);
 
-        var mid = new Panel { Dock = DockStyle.Fill, BackColor = DarkTheme.Bg, Padding = new Padding(6, 6, 6, 0) };
-        mid.Controls.Add(_contentHost);
-        mid.Controls.Add(navWrap);
+        Controls.Add(main);
+        Controls.Add(_sidebar);
 
-        Controls.Add(mid);
-        Controls.Add(BuildBottomArea());
+        _sidebar.SelectedIndex = startPage;
+        ShowPage(startPage);
     }
 
-    private static SroButton NewActionButton(string text, Color? accent) => new()
-    {
-        Text = text,
-        Dock = DockStyle.Fill,
-        Margin = new Padding(3),
-        AccentIndicator = accent,
-    };
+    private Action? _sidebarCollapsedToggle;
 
-    private Control BuildBottomArea()
+    private void ShowPage(int index)
     {
-        var bottom = new Panel
+        if (index < 0 || index >= _pages.Count) return;
+        _pageHost.SuspendLayout();
+        for (int i = 0; i < _pages.Count; i++)
+            _pages[i].Visible = i == index;
+        _pageHost.ResumeLayout(true);
+        _pages[index].PerformLayout();
+        if (index == ChatPageIndex) _chatList.Invalidate();
+    }
+
+    private Control BuildBottomDock()
+    {
+        var dock = new NRow
         {
             Dock = DockStyle.Bottom,
-            Height = 186,
-            BackColor = DarkTheme.Bg,
-            Padding = new Padding(6, 6, 6, 6),
+            Height = Theme.Px(212),
+            BackColor = Theme.SurfaceLow,
+            Padding = new Padding(Theme.Px(12)),
+            Spacing = Theme.Px(12),
+            FillHeight = true,
+            AutoHeight = false,
         };
-
-        var logWrap = new Panel { Dock = DockStyle.Fill, BackColor = DarkTheme.Surface, Padding = new Padding(4) };
-        logWrap.Paint += (_, e) =>
+        dock.Paint += (_, e) =>
         {
-            using var pen = new Pen(DarkTheme.Border);
-            e.Graphics.DrawRectangle(pen, 0, 0, logWrap.Width - 1, logWrap.Height - 1);
+            using var pen = new Pen(Theme.OutlineVariant);
+            e.Graphics.DrawLine(pen, 0, 0, dock.Width, 0);
         };
-        logWrap.Controls.Add(_log);
 
-        var buttons = new TableLayoutPanel
+        // ---- Log ----
+        var toolbar = new NFlow { SpacingX = Theme.Px(6) };
+        string[] chipKeys = { "log.all", "log.warning", "log.alarm", "log.network" };
+        Color[] chipColors = { Theme.Primary, Theme.Warning, Theme.Error, Theme.Network };
+        for (int i = 0; i < chipKeys.Length; i++)
         {
-            Dock = DockStyle.Right,
-            Width = 270,
-            ColumnCount = 2,
-            RowCount = 5,
-            BackColor = DarkTheme.Bg,
-            Padding = new Padding(8, 0, 0, 0),
+            int idx = i;
+            var chip = new NChip(L.T(chipKeys[i]), chipColors[i], i == 0) { AutoCheck = false };
+            chip.Click += (_, _) =>
+            {
+                _logFilter = idx;
+                for (int j = 0; j < _logChips.Count; j++) _logChips[j].Checked = j == idx;
+                RebuildLogView();
+            };
+            _logChips.Add(chip);
+            toolbar.Controls.Add(chip);
+        }
+        toolbar.Controls.Add(new NLabel("").Fill(10));
+        _logSearch.TextChanged += (_, _) => RebuildLogView();
+        toolbar.Controls.Add(_logSearch);
+        var clearLog = new NButton(L.T("log.clear"), Glyphs.Clear) { Compact = true };
+        clearLog.Click += (_, _) =>
+        {
+            _logEntries.Clear();
+            _log.Clear();
         };
-        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        for (int i = 0; i < 5; i++)
-            buttons.RowStyles.Add(new RowStyle(SizeType.Percent, 20));
+        toolbar.Controls.Add(clearLog);
 
-        buttons.Controls.Add(_clientStartButton, 0, 0);
-        buttons.Controls.Add(_botStartButton, 1, 0);
-        buttons.Controls.Add(_clientKillButton, 0, 1);
-        buttons.Controls.Add(_botStopButton, 1, 1);
-        buttons.Controls.Add(_clientHideButton, 0, 2);
-        buttons.Controls.Add(_townButton, 1, 2);
-        buttons.Controls.Add(_saveSettingsButton, 0, 3);
-        buttons.SetColumnSpan(_saveSettingsButton, 2);
-        buttons.Controls.Add(_botStatusLabel, 0, 4);
-        buttons.SetColumnSpan(_botStatusLabel, 2);
+        _log.RowHeight = Theme.Px(19);
+        _log.DrawRow = DrawLogRow;
+        _log.ContextMenuStrip = BuildCopyMenu(_log, o => FormatLog((LogEntry)o));
+        _log.KeyDown += (_, e) =>
+        {
+            if (e.Control && e.KeyCode == Keys.C && _log.SelectedItem is LogEntry le)
+                Clipboard.SetText(FormatLog(le));
+        };
+
+        var logPanel = new NFillLast { Spacing = Theme.Px(8), MinFillHeight = Theme.Px(60) };
+        logPanel.Controls.Add(toolbar);
+        logPanel.Controls.Add(_log);
+        logPanel.Weight(2.1f, 380);
+
+        // ---- Aksiyonlar ----
+        var actions = new NStack { Spacing = Theme.Px(6) };
+        actions.Controls.Add(ButtonRow(_clientStartButton, _clientKillButton));
+        actions.Controls.Add(ButtonRow(_clientHideButton, _townButton));
+        actions.Controls.Add(ButtonRow(_botStartButton, _botStopButton));
+        actions.Controls.Add(ButtonRow(_saveSettingsButton));
+        actions.Weight(1f, 280);
 
         _clientStartButton.Click += (_, _) => StartBot();
         _botStartButton.Click += (_, _) => _engine.StartAutomation();
         _botStopButton.Click += (_, _) => _engine.StopAutomation();
         _clientKillButton.Click += (_, _) =>
         {
-            if (MessageBox.Show(this, "sro_client.exe kapatılsın mı?", AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            if (NDialog.Confirm(this, AppTitle, L.T("dlg.killClient"), L.T("dlg.yes"), L.T("dlg.no"), danger: true))
                 _clientWindow.Kill(AppendLog);
         };
         _clientHideButton.Click += (_, _) => ToggleClientVisibility();
         _townButton.Click += (_, _) =>
         {
-            if (_proxy?.Agent == null) { AppendLog("[Şehir] Oyuna bağlı değil."); return; }
+            if (_proxy?.Agent == null) { AppendLog(L.T("log.townNotConnected")); return; }
             _townLoop.UseReturnScroll();
         };
         _saveSettingsButton.Click += (_, _) => SaveSettings(manual: true);
 
-        bottom.Controls.Add(logWrap);
-        bottom.Controls.Add(buttons);
-        return bottom;
+        dock.Controls.Add(logPanel);
+        dock.Controls.Add(actions);
+        return dock;
+    }
+
+    private static NRow ButtonRow(params Control[] buttons)
+    {
+        var row = new NRow { Spacing = Theme.Px(6) };
+        foreach (var b in buttons) row.Controls.Add(b.Weight(1f, 60));
+        return row;
+    }
+
+    private ContextMenuStrip BuildCopyMenu(NListView list, Func<object, string> format)
+    {
+        var menu = new ContextMenuStrip { Renderer = new NMenuRenderer(), BackColor = Theme.Surface, ForeColor = Theme.OnSurface };
+        var copy = new ToolStripMenuItem(L.T("menu.copy"));
+        copy.Click += (_, _) => { if (list.SelectedItem is { } o) Clipboard.SetText(format(o)); };
+        var copyAll = new ToolStripMenuItem(L.T("menu.copyAll"));
+        copyAll.Click += (_, _) =>
+        {
+            if (list.Count == 0) return;
+            Clipboard.SetText(string.Join(Environment.NewLine, list.Items.Select(format)));
+        };
+        menu.Items.Add(copy);
+        menu.Items.Add(copyAll);
+        menu.Opening += (_, _) => copy.Enabled = list.SelectedItem != null;
+        return menu;
     }
 
     // ---------------- Sistem Tepsisi ----------------
@@ -403,13 +469,13 @@ public sealed partial class MainForm : Form
     {
         var menu = new ContextMenuStrip
         {
-            Renderer = new SroMenuRenderer(),
-            BackColor = DarkTheme.Surface,
-            ForeColor = DarkTheme.Text,
+            Renderer = new NMenuRenderer(),
+            BackColor = Theme.Surface,
+            ForeColor = Theme.OnSurface,
         };
         _trayToggleBot.Click += (_, _) => { if (_isBotHidden) ShowBotWindow(); else HideBotWindow(); };
         _trayToggleClient.Click += (_, _) => ToggleClientVisibility();
-        var exitItem = new ToolStripMenuItem("Çıkış");
+        var exitItem = new ToolStripMenuItem(L.T("tray.exit"));
         exitItem.Click += (_, _) => { _isBotHidden = false; Close(); };
 
         menu.Items.Add(_trayToggleBot);
@@ -432,7 +498,7 @@ public sealed partial class MainForm : Form
     {
         // ShowInTaskbar değiştirilmez: bu özellik pencere tutamacını yeniden oluşturup formu kendiliğinden geri gösterebiliyordu.
         _isBotHidden = true;
-        _trayToggleBot.Text = "Botu Göster";
+        _trayToggleBot.Text = L.T("tray.showBot");
         _trayToggleBot.Checked = true;
         Hide();
     }
@@ -440,7 +506,7 @@ public sealed partial class MainForm : Form
     private void ShowBotWindow()
     {
         _isBotHidden = false;
-        _trayToggleBot.Text = "Botu Gizle";
+        _trayToggleBot.Text = L.T("tray.hideBot");
         _trayToggleBot.Checked = false;
         Show();
         if (WindowState == FormWindowState.Minimized)
@@ -453,18 +519,18 @@ public sealed partial class MainForm : Form
     {
         bool hidden = _clientWindow.Toggle(AppendLog);
         _trayToggleClient.Checked = hidden;
-        _trayToggleClient.Text = hidden ? "Client'ı Göster" : "Client'ı Gizle";
-        _clientHideButton.Text = hidden ? "Client Göster" : "Client Gizle";
+        _trayToggleClient.Text = hidden ? L.T("tray.showClient") : L.T("tray.hideClient");
+        _clientHideButton.Text = hidden ? L.T("act.showClient") : L.T("act.hideClient");
+        _clientHideButton.Glyph = hidden ? Glyphs.View : Glyphs.Hide;
     }
 
     private void RefreshBotControls(bool running)
     {
         _botStartButton.Enabled = !running;
         _botStopButton.Enabled = running;
-        _botStatusLabel.Text = running ? "Bot: Çalışıyor" : "Bot: Durduruldu";
-        _botStatusLabel.ForeColor = running ? DarkTheme.Success : DarkTheme.Danger;
         if (running && _botStartedAt == null) _botStartedAt = DateTime.Now;
         if (!running) _botStartedAt = null;
+        _statusBar.SetBot(running ? L.T("bot.running") : L.T("bot.stopped"), running ? Theme.Success : Theme.Error);
         UpdateTitle();
     }
 
@@ -498,7 +564,7 @@ public sealed partial class MainForm : Form
         });
 
         if (wasEnabledOrRunning)
-            AppendLog("[ALARM] GM/Yetkili algılandığı için Target Support otomatik durduruldu!");
+            AppendLog(L.T("log.gmStoppedTs"));
     }
 
     // ---------------- Bağlantı / Client ----------------
@@ -508,12 +574,12 @@ public sealed partial class MainForm : Form
         l.ClientPath = _clientPath.Text.Trim();
         if (!File.Exists(l.ClientPath))
         {
-            MessageBox.Show(this, "sro_client.exe bulunamadı.", AppTitle);
+            NDialog.Info(this, AppTitle, L.T("dlg.clientNotFound"), L.T("dlg.ok"));
             return;
         }
         if (l.GatewayHost == "")
         {
-            MessageBox.Show(this, "Gateway adresini gir.", AppTitle);
+            NDialog.Info(this, AppTitle, L.T("dlg.enterGateway"), L.T("dlg.ok"));
             return;
         }
 
@@ -536,7 +602,7 @@ public sealed partial class MainForm : Form
         agentHandler.LogoutRequested += mode =>
         {
             exitRequested = mode == 1;
-            AppendLog(mode == 1 ? "Oyundan çıkış istendi." : "Karakter seçimine dönülüyor.");
+            AppendLog(mode == 1 ? L.T("log.exitRequested") : L.T("log.toCharSelect"));
         };
 
         int localGatewayPort = l.UsePortProxy ? l.LocalGatewayPort : l.GatewayPort;
@@ -550,7 +616,7 @@ public sealed partial class MainForm : Form
         _proxy.AgentConnected += () =>
         {
             _engine.OnAgentConnected();
-            RunOnUi(() => SetConnectionStatus("Oyuna bağlanıyor", DarkTheme.Warning));
+            RunOnUi(() => SetConnectionStatus(L.T("conn.connecting"), Theme.Warning));
         };
         _proxy.AgentDisconnected += () =>
         {
@@ -560,7 +626,7 @@ public sealed partial class MainForm : Form
             _protection.ResetCooldowns();
             _gmRadar.ResetCooldowns();
             agentHandler.Reset();
-            RunOnUi(() => SetConnectionStatus("Bağlantı kesildi", DarkTheme.Danger));
+            RunOnUi(() => SetConnectionStatus(L.T("conn.disconnected"), Theme.Error));
 
             // Oyundan "Çıkış" sonrası client beyaz ekranda asılı kalırsa (görev çubuğunda kalıyor) 4 sn sonra kapat.
             if (exitRequested && _settings.Login.AutoCloseClientOnExit)
@@ -572,7 +638,7 @@ public sealed partial class MainForm : Form
                     await Task.Delay(4000);
                     if (_clientWindow.ClientPid == pid && _clientWindow.IsClientRunning())
                     {
-                        AppendLog("Client oyundan çıkışta takılı kaldı; otomatik kapatılıyor.");
+                        AppendLog(L.T("log.clientStuck"));
                         _clientWindow.Kill(AppendLog);
                     }
                 });
@@ -584,7 +650,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            AppendLog($"Proxy başlatılamadı: {ex.Message}");
+            AppendLog(L.F("log.proxyFailed", ex.Message));
             return;
         }
 
@@ -593,7 +659,7 @@ public sealed partial class MainForm : Form
         if (l.UsePortProxy)
         {
             if (listenIp.Equals(l.GatewayHost, StringComparison.OrdinalIgnoreCase))
-                AppendLog("Uyarı: Listen IP, gerçek Gateway IP ile aynı. Bu durum BotProxy çıkışında döngü yaratabilir.");
+                AppendLog(L.T("log.listenIpLoop"));
 
             try
             {
@@ -602,10 +668,10 @@ public sealed partial class MainForm : Form
             }
             catch (Exception ex)
             {
-                AppendLog($"PortProxy hatası: {ex.Message}");
+                AppendLog(L.F("log.portProxyError", ex.Message));
                 _portProxy?.Dispose();
                 _portProxy = null;
-                SetConnectionStatus("Hata", DarkTheme.Danger);
+                SetConnectionStatus(L.T("conn.error"), Theme.Error);
                 return;
             }
         }
@@ -613,7 +679,7 @@ public sealed partial class MainForm : Form
         if (l.UseHostsRedirect && !string.IsNullOrWhiteSpace(l.GatewayDomain))
         {
             if (l.GatewayHost.Equals(l.GatewayDomain, StringComparison.OrdinalIgnoreCase))
-                AppendLog("Uyarı: Gateway IP alanına alan adı yerine gerçek sunucu IP'sini yazmalısın.");
+                AppendLog(L.T("log.gatewayIpHint"));
 
             try
             {
@@ -622,17 +688,17 @@ public sealed partial class MainForm : Form
             }
             catch (Exception ex)
             {
-                AppendLog($"hosts hatası: {ex.Message}");
+                AppendLog(L.F("log.hostsError", ex.Message));
                 _hostsRedirect?.Dispose();
                 _hostsRedirect = null;
                 _portProxy?.Dispose();
                 _portProxy = null;
-                SetConnectionStatus("Hata", DarkTheme.Danger);
+                SetConnectionStatus(L.T("conn.error"), Theme.Error);
                 return;
             }
         }
 
-        SetConnectionStatus("Client açılıyor", DarkTheme.Warning);
+        SetConnectionStatus(L.T("conn.clientOpening"), Theme.Warning);
         _startButton.Enabled = false;
         _clientStartButton.Enabled = false;
         Task.Run(() =>
@@ -657,16 +723,17 @@ public sealed partial class MainForm : Form
                 RunOnUi(() =>
                 {
                     _trayToggleClient.Checked = false;
-                    _clientHideButton.Text = "Client Gizle";
+                    _clientHideButton.Text = L.T("act.hideClient");
+                    _clientHideButton.Glyph = Glyphs.Hide;
                 });
                 _portMonitor?.StartPidMonitor(pid);
-                AppendLog($"Client açıldı (pid {pid}). Oyunda ID/PW ile giriş yap.");
-                RunOnUi(() => SetConnectionStatus("Client açık, giriş bekleniyor", DarkTheme.Warning));
+                AppendLog(L.F("log.clientOpened", pid));
+                RunOnUi(() => SetConnectionStatus(L.T("conn.clientOpen"), Theme.Warning));
             }
             catch (Exception ex)
             {
-                AppendLog($"Client başlatılamadı: {ex.Message}");
-                RunOnUi(() => SetConnectionStatus("Hata", DarkTheme.Danger));
+                AppendLog(L.F("log.clientFailed", ex.Message));
+                RunOnUi(() => SetConnectionStatus(L.T("conn.error"), Theme.Error));
             }
             finally
             {
@@ -682,40 +749,79 @@ public sealed partial class MainForm : Form
     private void SetConnectionStatus(string text, Color color)
     {
         _connectionText = text;
-        _status.Text = $"Durum: {text}";
-        _status.ForeColor = color;
-        _statConnection.Text = text;
-        _statConnection.ForeColor = color;
+        _connectionColor = color;
+        _status.Text = L.F("conn.statusLine", text);
+        _status.Accent = color;
+        _statusBar.SetConnection(text, color);
         UpdateTitle();
+    }
+
+    // ---------------- Log ----------------
+    private static LogKind ClassifyLog(string message)
+    {
+        if (message.StartsWith("[AĞ DENETİMİ]", StringComparison.Ordinal)) return LogKind.NetAudit;
+        if (message.Contains("[ALARM]", StringComparison.OrdinalIgnoreCase)) return LogKind.Alarm;
+        if (message.Contains("[Uyarı]", StringComparison.OrdinalIgnoreCase) ||
+            message.StartsWith("Uyarı:", StringComparison.OrdinalIgnoreCase)) return LogKind.Warning;
+        if (message.Contains("Proxy", StringComparison.OrdinalIgnoreCase) ||
+            message.StartsWith("[Port", StringComparison.OrdinalIgnoreCase) ||
+            message.StartsWith("hosts", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("SYN", StringComparison.Ordinal)) return LogKind.Network;
+        return LogKind.Normal;
+    }
+
+    private bool LogPassesFilter(LogEntry e)
+    {
+        bool kindOk = _logFilter switch
+        {
+            1 => e.Kind == LogKind.Warning,
+            2 => e.Kind == LogKind.Alarm,
+            3 => e.Kind is LogKind.Network or LogKind.NetAudit,
+            _ => true,
+        };
+        if (!kindOk) return false;
+        string q = _logSearch.Text.Trim();
+        return q.Length == 0 || e.Text.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void RebuildLogView()
+    {
+        _log.SetItems(_logEntries.Where(LogPassesFilter));
+        _log.ScrollToBottom();
+    }
+
+    private static string FormatLog(LogEntry e) => $"[{e.Time:HH:mm:ss}] {e.Text}";
+
+    private void DrawLogRow(Graphics g, object item, Rectangle row, RowState state)
+    {
+        var e = (LogEntry)item;
+        Color color = e.Kind switch
+        {
+            LogKind.NetAudit => Theme.NetAudit,
+            LogKind.Alarm => Theme.Error,
+            LogKind.Warning => Theme.Warning,
+            _ => Theme.OnSurfaceVariant,
+        };
+        var font = e.Kind is LogKind.Alarm or LogKind.NetAudit ? Theme.MonoBold : Theme.Mono;
+        var r = Theme.Mirror(new Rectangle(row.X + Theme.Px(8), row.Y, row.Width - Theme.Px(12), row.Height), _log.Width);
+        Theme.TextLeft(g, FormatLog(e), font, r, color);
     }
 
     private void AppendLog(string message) => RunOnUi(() =>
     {
         if (_log.IsDisposed) return;
-
-        if (_log.TextLength > 60_000)
+        var entry = new LogEntry(DateTime.Now, message, ClassifyLog(message));
+        _logEntries.Add(entry);
+        if (_logEntries.Count > MaxLogEntries)
         {
-            _log.ReadOnly = false;
-            _log.Select(0, 20_000);
-            _log.SelectedText = "";
-            _log.ReadOnly = true;
+            int drop = MaxLogEntries / 5;
+            var dropped = _logEntries.Take(drop).ToHashSet();
+            _logEntries.RemoveRange(0, drop);
+            int viewDrop = 0;
+            while (viewDrop < _log.Count && dropped.Contains((LogEntry)_log.Items[viewDrop])) viewDrop++;
+            _log.RemoveFirst(viewDrop);
         }
-
-        bool isAlarm = message.Contains("[ALARM]", StringComparison.OrdinalIgnoreCase);
-        bool isNetAudit = message.StartsWith("[AĞ DENETİMİ]", StringComparison.Ordinal);
-        bool isWarning = !isAlarm && (message.Contains("[Uyarı]", StringComparison.OrdinalIgnoreCase) ||
-                                      message.StartsWith("Uyarı:", StringComparison.OrdinalIgnoreCase));
-
-        string line = $"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}";
-        _log.SelectionStart = _log.TextLength;
-        _log.SelectionLength = 0;
-        _log.SelectionColor = isNetAudit ? Color.FromArgb(0xFF, 0x8C, 0x1A)
-            : isAlarm ? DarkTheme.AlarmRed : (isWarning ? DarkTheme.Warning : DarkTheme.Text);
-        _log.SelectionFont = isAlarm || isNetAudit ? DarkTheme.MonoBoldFont : DarkTheme.MonoFont;
-        _log.AppendText(line);
-        _log.SelectionColor = DarkTheme.Text;
-        _log.SelectionFont = DarkTheme.MonoFont;
-        _log.ScrollToCaret();
+        if (LogPassesFilter(entry)) _log.Add(entry);
     });
 
     private void OnUiTimer()
@@ -753,25 +859,39 @@ public sealed partial class MainForm : Form
             LoadCharacterProfile(me.Name);
         }
 
-        if (_game.InGame && _connectionText != "Oyunda (Bağlı)")
-            SetConnectionStatus("Oyunda (Bağlı)", DarkTheme.Success);
+        if (_game.InGame && _connectionText != L.T("conn.inGame"))
+            SetConnectionStatus(L.T("conn.inGame"), Theme.Success);
         if (_game.InGame && _inGameSince == null)
             _inGameSince = DateTime.Now;
 
-        _statNick.Text = string.IsNullOrEmpty(me.Name) ? "-" : me.Name;
-        _statLevel.Text = me.Level == 0 ? "-" : me.Level.ToString();
-        _statSp.Text = me.SkillPoints.ToString("N0");
-        _statGold.Text = me.Gold.ToString("N0");
-        _statKills.Text = _game.KilledMobCount.ToString("N0");
-        _hpBar.OverlayText = $"HP: {me.Hp:N0} / {me.MaxHp:N0} (%{me.HpPercent})";
+        string name = string.IsNullOrEmpty(me.Name) ? "-" : me.Name;
+        _tileChar.Value = name;
+        _tileLevel.Value = me.Level == 0 ? "-" : me.Level.ToString();
+        _tileSp.Value = me.SkillPoints.ToString("N0");
+        _tileGold.Value = me.Gold.ToString("N0");
+        _tileKills.Value = _game.KilledMobCount.ToString("N0");
+        _hpText.Text = $"{me.Hp:N0} / {me.MaxHp:N0} (%{me.HpPercent})";
         _hpBar.Value = Math.Clamp(me.HpPercent, 0, 100);
-        _mpBar.OverlayText = $"MP: {me.Mp:N0} / {me.MaxMp:N0} (%{me.MpPercent})";
+        _mpText.Text = $"{me.Mp:N0} / {me.MaxMp:N0} (%{me.MpPercent})";
         _mpBar.Value = Math.Clamp(me.MpPercent, 0, 100);
-        _zerkBar.OverlayText = $"Berserk: {me.Berserk} / 5";
-        _zerkBar.Value = Math.Clamp(me.Berserk * 20, 0, 100);
-        _badStatusLabel.Text = me.HasBadStatus ? $"Debuff (0x{me.BadStatus:X})" : "Temiz";
-        _badStatusLabel.ForeColor = me.HasBadStatus ? DarkTheme.Warning : DarkTheme.Muted;
+        _zerkText.Text = L.F("dash.zerkValue", me.Berserk);
+        _zerkBar.Value = Math.Clamp((int)me.Berserk, 0, 5);
+        _badStatusPill.Text = me.HasBadStatus ? L.T("dash.debuff") : L.T("dash.clean");
+        _badStatusPill.Accent = me.HasBadStatus ? Theme.Warning : Theme.Success;
+
+        _statusBar.CharName = name;
+        _statusBar.LevelText = me.Level == 0 ? "" : L.F("status.level", me.Level);
+        _statusBar.Hp = Math.Clamp(me.HpPercent, 0, 100);
+        _statusBar.Mp = Math.Clamp(me.MpPercent, 0, 100);
+        _statusBar.Berserk = Math.Clamp((int)me.Berserk, 0, 5);
         UpdateTitle();
+    }
+
+    private static string FormatSpan(DateTime? since)
+    {
+        if (since is not { } s) return "00:00:00";
+        var span = DateTime.Now - s;
+        return $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
     }
 
     private void RefreshStatsDynamic()
@@ -780,27 +900,31 @@ public sealed partial class MainForm : Form
         if (pos.IsValid)
         {
             var w = pos.ToWorld();
-            _statPos.Text = $"X: {w.X:0}  Y: {w.Y:0}  (Bölge {pos.XSector},{pos.YSector})";
+            _tilePos.Value = $"{w.X:0}, {w.Y:0}";
+            _tilePos.Sub = L.F("dash.region", pos.XSector, pos.YSector);
         }
         else
         {
-            _statPos.Text = "- (karakter hareket edince güncellenir)";
+            _tilePos.Value = "-";
+            _tilePos.Sub = L.T("dash.posUnknown");
         }
 
-        _statKills.Text = _game.KilledMobCount.ToString("N0");
-        static string Fmt(DateTime? since)
-        {
-            if (since is not { } s) return "00:00:00";
-            var span = DateTime.Now - s;
-            return $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
-        }
-        _statUptime.Text = Fmt(_botStartedAt);
+        _tileKills.Value = _game.KilledMobCount.ToString("N0");
+        string uptime = FormatSpan(_botStartedAt);
+        _tileUptime.Value = uptime;
+        _statusBar.Uptime = uptime;
         bool clientAlive = _clientWindow.IsClientRunning();
         if (!clientAlive) _clientStartedAt = null;
-        _statClientUptime.Text = clientAlive ? Fmt(_clientStartedAt) : "Kapalı";
-        _statInGame.Text = _game.InGame ? Fmt(_inGameSince) : "-";
-        _statBotState.Text = _engine.IsRunning ? (_townLoop.IsBusy ? "Şehir döngüsünde" : "Çalışıyor") : "Durduruldu";
-        _statBotState.ForeColor = _engine.IsRunning ? DarkTheme.Success : DarkTheme.Danger;
+        _tileClient.Value = clientAlive ? FormatSpan(_clientStartedAt) : L.T("dash.closed");
+        _tileClient.Sub = clientAlive ? L.T("dash.clientRunning") : L.T("dash.clientNotRunning");
+        _tileInGame.Value = _game.InGame ? FormatSpan(_inGameSince) : "-";
+        _tileInGame.Sub = _connectionText;
+        string botState = _engine.IsRunning ? (_townLoop.IsBusy ? L.T("bot.townLoop") : L.T("bot.running")) : L.T("bot.stopped");
+        _tileUptime.Sub = botState;
+        _botStatePill.Text = L.F("dash.botState", botState);
+        _botStatePill.Accent = _engine.IsRunning ? (_townLoop.IsBusy ? Theme.Warning : Theme.Success) : Theme.Error;
+        if (_engine.IsRunning)
+            _statusBar.SetBot(_townLoop.IsBusy ? L.T("bot.townLoop") : L.T("bot.running"), _townLoop.IsBusy ? Theme.Warning : Theme.Success);
     }
 
     private void LoadCharacterProfile(string charName)
@@ -813,16 +937,17 @@ public sealed partial class MainForm : Form
             {
                 SyncUiFromSettings();
                 _settings.Save(SettingsFile);
-                AppendLog($"Karakter profili yüklendi: {profilePath}");
+                AppendLog(L.F("log.profileLoaded", profilePath));
             }
             else
             {
-                AppendLog($"Karakter profili oluşturuldu: {profilePath}");
+                AppendLog(L.F("log.profileCreated", profilePath));
             }
+            RefreshSettingsPageInfo();
         }
         catch (Exception ex)
         {
-            AppendLog($"Profil yüklenemedi: {ex.Message}");
+            AppendLog(L.F("log.profileFailed", ex.Message));
         }
     }
 
@@ -839,9 +964,9 @@ public sealed partial class MainForm : Form
             RefreshCommandersList();
             RefreshResSkillsCombo();
             RefreshTargetMasters();
-            RefreshTargetMobList();
             RefreshSkillLists();
             RefreshPotCombos();
+            SyncAreaUi();
             _targetSupport.NotifyHotkeyConfigChanged();
         }
         finally
@@ -864,14 +989,14 @@ public sealed partial class MainForm : Form
             if (manual)
             {
                 string info = profilePath != null
-                    ? $"{SettingsFile} ve {Path.GetFileName(profilePath)}"
+                    ? $"{SettingsFile} + {Path.GetFileName(profilePath)}"
                     : SettingsFile;
-                AppendLog($"Ayarlar kaydedildi: {info}");
+                AppendLog(L.F("log.settingsSaved", info));
             }
         }
         catch (Exception ex)
         {
-            AppendLog($"Ayarlar kaydedilemedi: {ex.Message}");
+            AppendLog(L.F("log.settingsSaveFailed", ex.Message));
         }
     }
 
@@ -882,7 +1007,7 @@ public sealed partial class MainForm : Form
             return;
         if (!File.Exists(mediaPath))
         {
-            AppendLog($"Media.pk2 bulunamadı ({mediaPath}); envanter eşyaları ayrıştırılamayacak.");
+            AppendLog(L.F("log.mediaMissing", mediaPath));
             return;
         }
 
@@ -892,13 +1017,14 @@ public sealed partial class MainForm : Form
             _itemDbPath = mediaPath;
             var catalogRes = _itemDb.GetCatalogResSkills();
             _game.SetCatalogResSkills(catalogRes);
-            AppendLog($"Media.pk2 yüklendi ({_itemDb.Count} eşya, {_itemDb.CharacterCount} karakter/mob, {_itemDb.SkillCount} skill, {_itemDb.ResSkillCount} Res skili, skilldata: {_itemDb.SkillFilesParsed}/{_itemDb.SkillFilesFound}).");
+            AppendLog(L.F("log.mediaLoaded", _itemDb.Count, _itemDb.CharacterCount, _itemDb.SkillCount, _itemDb.ResSkillCount,
+                _itemDb.SkillFilesParsed, _itemDb.SkillFilesFound));
             if (_itemDb.TryGetResSkill(8383, out var godly))
-                AppendLog($"Şifreli skilldata_*enc.txt çözüldü: {godly.DisplayName} tanındı.");
+                AppendLog(L.F("log.skilldataDecrypted", godly.DisplayName));
         }
         catch (Exception ex)
         {
-            AppendLog($"Media.pk2 okunamadı: {ex.Message}");
+            AppendLog(L.F("log.mediaFailed", ex.Message));
         }
     }
 
@@ -908,7 +1034,7 @@ public sealed partial class MainForm : Form
         string mediaPath = Path.Combine(Path.GetDirectoryName(clientPath) ?? "", "Media.pk2");
         if (!File.Exists(mediaPath))
         {
-            AppendLog($"[Fake Console] Media.pk2 bulunamadı: {mediaPath}");
+            AppendLog(L.F("log.fcMediaMissing", mediaPath));
             return false;
         }
         try
@@ -919,12 +1045,12 @@ public sealed partial class MainForm : Form
             if (isOn == want)
             {
                 if (!quietIfUnchanged)
-                    AppendLog($"[Fake Console] Zaten {(want ? "açık" : "kapalı")}.");
+                    AppendLog(want ? L.T("log.fcAlreadyOn") : L.T("log.fcAlreadyOff"));
                 return true;
             }
             if (_clientWindow.IsClientRunning())
             {
-                AppendLog("[Fake Console] Client açık: değişiklik client kapanınca, bir sonraki Client Başlat'ta uygulanacak.");
+                AppendLog(L.T("log.fcClientOpen"));
                 return false;
             }
             string backupDir = Path.Combine(AppContext.BaseDirectory, "backup");
@@ -932,7 +1058,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            AppendLog($"[Fake Console] Hata: {ex.Message}");
+            AppendLog(L.F("log.fcError", ex.Message));
             return false;
         }
     }

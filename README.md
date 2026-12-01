@@ -1,13 +1,13 @@
 # projectNetBOT
 
 Silkroad Online (vSRO 1.188 / ExSRO) private server botu. C# .NET 8 WinForms, proxy tabanlı.
-Uygulama adı ve simgesi: **CapCut Video Capture** (`CapCutVideoCapture.exe`).
+Uygulama adı: **Project Natanz** (`ProjectNatanz.exe`), v2.2.
 
 ## Çalıştırma
 
-- Kendi bilgisayarında: `dist\publish_v2\CapCutVideoCapture.exe`
+- Kendi bilgisayarında: `dist\publish_v2\ProjectNatanz.exe`
   (`settings.json` ve `profiles\` aynı klasörde tutulur).
-- Kurulu sistemde (güncelleme paketiyle): Masaüstündeki **CapCut Video Capture** kısayolu.
+- Kurulu sistemde: Masaüstündeki **Project Natanz** kısayolu (`%LOCALAPPDATA%\ProjectNatanz` veya eski kurulum klasörü).
 - Program yönetici izniyle açılır (hosts yönlendirmesi için gerekli).
 
 İlk kullanım:
@@ -21,9 +21,9 @@ Botu Başlat/Durdur yalnızca Saldırı, Toplama, Target Support, Şehir Döngü
 
 ## Arayüz (phBot düzeni)
 
-Sol menü + sağ içerik + altta sabit log ve butonlar
+Daraltılabilir sol menü + üst durum çubuğu + sağ içerik + altta filtreli log ve butonlar
 (Client Başlat, Botu Başlat, Client Kapat, Botu Durdur, Client Gizle, Şehre Dön, Ayarları Kaydet).
-Renkler SRO Option penceresi temalı, koyu, beyaz parlamasız.
+Tamamen özel çizilmiş koyu tema (turkuaz vurgu), metinler `Strings.cs` içinde (lokalizasyona hazır).
 
 | Sayfa | İçerik |
 |---|---|
@@ -35,7 +35,9 @@ Renkler SRO Option penceresi temalı, koyu, beyaz parlamasız.
 | Parti & CMD | Çevredeki oyuncular, parti, CMD komutanları (çift tık / Delete = sil), Trace, Otomatik Res |
 | Target Support | 1. ve 2. (yedek) Target Master, sadece oyuncu, hotkey, gecikme/menzil |
 | Ses & Uyarılar | Master ses, oyuncu saldırısı, GM radarı (watchlist / whitelist), Unique ve ölüm uyarısı |
+| Sohbet | Oyun içi sohbet: All / PM / Party / Global / Guild / Union filtreleri, arama |
 | Ekstra | Kale Kalbi ve Unique otomatik hedefleme (Botu Başlat'tan bağımsız), Fake Game Console |
+| Ayarlar & Hakkında | Dil, menü, dosya yolları, sürüm bilgisi |
 
 ## Teknik notlar
 
@@ -55,8 +57,10 @@ Renkler SRO Option penceresi temalı, koyu, beyaz parlamasız.
 ```powershell
 dotnet build NetBot.sln
 dotnet publish src/NetBot.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist/publish_v2
-iexpress /N /Q dist\setup\CapCutVideoCapture_Update.sed
+iexpress /N /Q dist\setup\ProjectNatanz_Setup.sed
+iexpress /N /Q dist\setup\ProjectNatanz_Update.sed
 ```
 
-`dist\CapCutVideoCapture_Update.exe` mevcut kurulumu bulur, yalnızca exe'yi değiştirir;
+`dist\ProjectNatanz_Setup.exe` sıfır kurulum yapar (`%LOCALAPPDATA%\ProjectNatanz`).
+`dist\ProjectNatanz_Update.exe` mevcut kurulumu (eski CapCut Video Capture / NetBot dahil) bulur, yalnızca exe'yi değiştirir ve kısayolu yeniler;
 `settings.json` ve `profiles\` klasörüne dokunmaz.

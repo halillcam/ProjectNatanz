@@ -62,44 +62,31 @@ public sealed record SkillInfo(
         }
     }
 
-    public string DisplayName
+    /// <summary>Log metni: seviye içermez, yalnızca isim ve iç ID (ID'ler sadece logda görünür).</summary>
+    public string DisplayName => $"{UiName} [#{Id}]";
+
+    /// <summary>
+    /// Arayüz için skill adı: seviye ("Lv.x") ve iç kimlik ("[#id]") içermez.
+    /// Log satırlarında <see cref="DisplayName"/> kullanılmaya devam eder.
+    /// </summary>
+    public string UiName
     {
         get
         {
             if (!string.IsNullOrWhiteSpace(LocalizedName))
-            {
-                string suffix = ExtractLevelSuffix(CodeName);
-                return string.IsNullOrEmpty(suffix)
-                    ? $"{LocalizedName} [#{Id}]"
-                    : $"{LocalizedName} ({suffix}) [#{Id}]";
-            }
-
+                return LocalizedName!.Trim();
             if (CodeName.StartsWith("SKILL_CH_WATER_RESURRECTION_E_", StringComparison.OrdinalIgnoreCase) ||
                 CodeName.Contains("SKILL_CH_FORCE_REVIVAL", StringComparison.OrdinalIgnoreCase))
-                return $"Godly Rebirth Art ({ExtractLevelSuffix(CodeName)}) [#{Id}]";
+                return "Godly Rebirth Art";
             if (CodeName.StartsWith("SKILL_CH_WATER_RESURRECTION_", StringComparison.OrdinalIgnoreCase))
-                return $"Force Res ({CodeName["SKILL_CH_WATER_RESURRECTION_".Length..]}) [#{Id}]";
+                return "Force Res";
             if (CodeName.StartsWith("SKILL_EU_CLERIC_REBIRTHB_", StringComparison.OrdinalIgnoreCase) ||
                 CodeName.Contains("SKILL_EU_CLERIC_RECOVERYA_GROUP", StringComparison.OrdinalIgnoreCase))
-                return $"Reverse Immolation ({ExtractLevelSuffix(CodeName)}) [#{Id}]";
-            if (CodeName.StartsWith("SKILL_EU_CLERIC_REBIRTHA_", StringComparison.OrdinalIgnoreCase))
-                return $"Cleric Res ({CodeName["SKILL_EU_CLERIC_REBIRTHA_".Length..]}) [#{Id}]";
+                return "Reverse Immolation";
             if (CodeName.StartsWith("SKILL_EU_CLERIC_REBIRTH", StringComparison.OrdinalIgnoreCase))
-                return $"Cleric Res ({CodeName["SKILL_EU_CLERIC_REBIRTH".Length..].TrimStart('_')}) [#{Id}]";
-            return $"{CodeName} [#{Id}]";
+                return "Cleric Res";
+            return ItemDatabase.PrettyCodeName(FamilyKey);
         }
-    }
-
-    private static string ExtractLevelSuffix(string codeName)
-    {
-        int lastUnderscore = codeName.LastIndexOf('_');
-        if (lastUnderscore >= 0 && lastUnderscore + 1 < codeName.Length)
-        {
-            string tail = codeName[(lastUnderscore + 1)..];
-            if (int.TryParse(tail, out int lv))
-                return $"Lv.{lv}";
-        }
-        return "";
     }
 
     public override string ToString() => DisplayName;
