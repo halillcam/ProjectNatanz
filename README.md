@@ -27,7 +27,7 @@ Renkler SRO Option penceresi temalı, koyu, beyaz parlamasız.
 
 | Sayfa | İçerik |
 |---|---|
-| İstatistikler & Durum | HP/MP/Berserk barları, seviye, SP, altın, pozisyon, öldürülen mob, bottaki süre |
+| İstatistikler & Durum | HP/MP/Berserk barları, seviye, SP, altın, pozisyon, öldürülen mob, bottaki süre, client açık süre, oyunda geçen süre |
 | Silkroad Bağlantısı | Client yolu, Gateway, Domain/hosts, portproxy, port izleme, çıkışta takılan client'ı kapatma |
 | Koruma | Çantadaki gerçek potlardan HP/MP/Vigor seçimi, Vigor için ayrı HP/MP kutuları, pill, gecikmeler |
 | Kasılma & Saldırı | Alan merkezi + yarıçap, alandaki tüm moblara saldırı (Party/Unique filtresi), açık skillerden "Bu Skili Kullan" (yeşil = kullanılıyor), buff rotasyonu, El Yakma (Imbue), Berserk Evet/Hayır |
@@ -35,7 +35,7 @@ Renkler SRO Option penceresi temalı, koyu, beyaz parlamasız.
 | Parti & CMD | Çevredeki oyuncular, parti, CMD komutanları (çift tık / Delete = sil), Trace, Otomatik Res |
 | Target Support | 1. ve 2. (yedek) Target Master, sadece oyuncu, hotkey, gecikme/menzil |
 | Ses & Uyarılar | Master ses, oyuncu saldırısı, GM radarı (watchlist / whitelist), Unique ve ölüm uyarısı |
-| Ekstra | Kale Kalbi ve Unique otomatik hedefleme |
+| Ekstra | Kale Kalbi ve Unique otomatik hedefleme (Botu Başlat'tan bağımsız), Fake Game Console |
 
 ## Teknik notlar
 
@@ -46,6 +46,9 @@ Renkler SRO Option penceresi temalı, koyu, beyaz parlamasız.
 - Saldırı mBot tarzıdır: sunucu skill yanıtı (0xB070) gelince sıradaki hazır skill gönderilir.
 - Ağ denetimi: client'ın yerel proxy dışında kurduğu bağlantılar logda
   `[AĞ DENETİMİ] İstemci harici bir adrese bağlandı: IP:PORT` olarak gösterilir.
+
+- Fake Game Console: `Media.pk2 → resinfo\ginterface.txt` içinde `GDR_GAMEGUIDE:CIFGameGuide` ⇄ `CIFConsole`.
+  Dosya boyutu korunur (boş satırla doldurulur), kapatınca orijinal birebir geri gelir; client kapalıyken uygulanır.
 
 ## Derleme ve güncelleme paketi
 

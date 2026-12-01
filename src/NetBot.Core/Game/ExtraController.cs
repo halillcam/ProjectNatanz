@@ -21,7 +21,8 @@ public sealed class ExtraController : IBotModule
     private uint _lastAnnounced;
 
     public string Name => "Ekstra (Kale & Unique)";
-    public bool AlwaysActiveWhenConnected => false;
+    /// <summary>Botu Başlat/Durdur'dan bağımsız: kutucuk işaretliyse oyuna bağlıyken hep çalışır.</summary>
+    public bool AlwaysActiveWhenConnected => true;
 
     public ExtraController(GameState game, ExtraSettings settings, Func<BotProxy?> getProxy, Action<string>? log = null)
     {

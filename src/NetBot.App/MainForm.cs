@@ -44,6 +44,8 @@ public sealed partial class MainForm : Form
     private ExternalConnectionAuditor? _netAuditor;
     private Icon? _appIcon;
     private DateTime? _botStartedAt;
+    private DateTime? _clientStartedAt;
+    private DateTime? _inGameSince;
     private string _connectionText = "Bekliyor";
     private volatile bool _entitiesDirty = true;
     private volatile bool _inventoryDirty = true;
@@ -553,6 +555,7 @@ public sealed partial class MainForm : Form
         _proxy.AgentDisconnected += () =>
         {
             _game.InGame = false;
+            _inGameSince = null;
             _engine.OnAgentDisconnected();
             _protection.ResetCooldowns();
             _gmRadar.ResetCooldowns();
@@ -637,6 +640,7 @@ public sealed partial class MainForm : Form
             try
             {
                 EnsureItemDatabaseLoaded(l.ClientPath);
+                ApplyFakeConsoleSetting(l.ClientPath, quietIfUnchanged: true);
 
                 if (l.MonitorClientPorts)
                 {
@@ -646,6 +650,8 @@ public sealed partial class MainForm : Form
 
                 int pid = ClientLauncher.Launch(l.ClientPath, l.ClientArguments, AppendLog);
                 _clientWindow.SetClientPid(pid);
+                _clientStartedAt = DateTime.Now;
+                _inGameSince = null;
                 _netAuditor?.Dispose();
                 _netAuditor = new ExternalConnectionAuditor(pid, new[] { localGatewayPort, l.LocalAgentPort }, AppendLog);
                 RunOnUi(() =>
@@ -749,6 +755,8 @@ public sealed partial class MainForm : Form
 
         if (_game.InGame && _connectionText != "Oyunda (Bağlı)")
             SetConnectionStatus("Oyunda (Bağlı)", DarkTheme.Success);
+        if (_game.InGame && _inGameSince == null)
+            _inGameSince = DateTime.Now;
 
         _statNick.Text = string.IsNullOrEmpty(me.Name) ? "-" : me.Name;
         _statLevel.Text = me.Level == 0 ? "-" : me.Level.ToString();
@@ -780,15 +788,17 @@ public sealed partial class MainForm : Form
         }
 
         _statKills.Text = _game.KilledMobCount.ToString("N0");
-        if (_botStartedAt is { } started)
+        static string Fmt(DateTime? since)
         {
-            var span = DateTime.Now - started;
-            _statUptime.Text = $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
+            if (since is not { } s) return "00:00:00";
+            var span = DateTime.Now - s;
+            return $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
         }
-        else
-        {
-            _statUptime.Text = "00:00:00";
-        }
+        _statUptime.Text = Fmt(_botStartedAt);
+        bool clientAlive = _clientWindow.IsClientRunning();
+        if (!clientAlive) _clientStartedAt = null;
+        _statClientUptime.Text = clientAlive ? Fmt(_clientStartedAt) : "Kapalı";
+        _statInGame.Text = _game.InGame ? Fmt(_inGameSince) : "-";
         _statBotState.Text = _engine.IsRunning ? (_townLoop.IsBusy ? "Şehir döngüsünde" : "Çalışıyor") : "Durduruldu";
         _statBotState.ForeColor = _engine.IsRunning ? DarkTheme.Success : DarkTheme.Danger;
     }
@@ -889,6 +899,41 @@ public sealed partial class MainForm : Form
         catch (Exception ex)
         {
             AppendLog($"Media.pk2 okunamadı: {ex.Message}");
+        }
+    }
+
+    /// <summary>Fake Game Console ayarını Media.pk2'ye uygular (client kapalıyken).</summary>
+    private bool ApplyFakeConsoleSetting(string clientPath, bool quietIfUnchanged)
+    {
+        string mediaPath = Path.Combine(Path.GetDirectoryName(clientPath) ?? "", "Media.pk2");
+        if (!File.Exists(mediaPath))
+        {
+            AppendLog($"[Fake Console] Media.pk2 bulunamadı: {mediaPath}");
+            return false;
+        }
+        try
+        {
+            bool want = _settings.Extra.FakeConsoleEnabled;
+            var state = FakeConsolePatcher.GetState(mediaPath);
+            bool isOn = state is FakeConsolePatcher.State.Enabled or FakeConsolePatcher.State.EnabledManual;
+            if (isOn == want)
+            {
+                if (!quietIfUnchanged)
+                    AppendLog($"[Fake Console] Zaten {(want ? "açık" : "kapalı")}.");
+                return true;
+            }
+            if (_clientWindow.IsClientRunning())
+            {
+                AppendLog("[Fake Console] Client açık: değişiklik client kapanınca, bir sonraki Client Başlat'ta uygulanacak.");
+                return false;
+            }
+            string backupDir = Path.Combine(AppContext.BaseDirectory, "backup");
+            return FakeConsolePatcher.SetEnabled(mediaPath, want, backupDir, AppendLog);
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[Fake Console] Hata: {ex.Message}");
+            return false;
         }
     }
 

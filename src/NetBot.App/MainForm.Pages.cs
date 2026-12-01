@@ -17,6 +17,8 @@ public sealed partial class MainForm
     private readonly Label _statPos = StatValue();
     private readonly Label _statKills = StatValue();
     private readonly Label _statUptime = StatValue();
+    private readonly Label _statClientUptime = StatValue();
+    private readonly Label _statInGame = StatValue();
     private readonly Label _statBotState = StatValue();
     private readonly Label _statConnection = StatValue();
     private readonly Label _badStatusLabel = StatValue();
@@ -116,7 +118,9 @@ public sealed partial class MainForm
         AddStat("Bottaki Süre:", _statUptime, 1, 2);
         AddStat("Bot Durumu:", _statBotState, 0, 3);
         AddStat("Bağlantı:", _statConnection, 1, 3);
-        AddStat("Durum Efekti:", _badStatusLabel, 0, 4);
+        AddStat("Client Açık Süre:", _statClientUptime, 0, 4);
+        AddStat("Oyunda Geçen Süre:", _statInGame, 1, 4);
+        AddStat("Durum Efekti:", _badStatusLabel, 0, 5);
         flow.Controls.Add(grid);
         flow.Controls.Add(StripRow(Lbl("Pozisyon:"), _statPos));
         flow.Controls.Add(_hpBar);
@@ -1419,7 +1423,7 @@ public sealed partial class MainForm
         var page = NewPage();
         var x = _settings.Extra;
 
-        var box = Card("Ekstra: Kale Kalbi & Unique Otomatik Hedefleme (Botu Başlat ile çalışır)", CardWidth, 150);
+        var box = Card("Ekstra: Kale Kalbi & Unique Otomatik Hedefleme (Botu Başlat'tan bağımsız)", CardWidth, 150);
         var f = NewCardFlow();
         f.Controls.Add(StripRow(Check("Kale Kalbini (Fortress Heart) Otomatik Seç", () => x.AutoSelectFortressHeart, v => x.AutoSelectFortressHeart = v)));
         f.Controls.Add(StripRow(Check("Unique Mobları Otomatik Seç", () => x.AutoSelectUnique, v => x.AutoSelectUnique = v)));
@@ -1432,7 +1436,29 @@ public sealed partial class MainForm
         });
         box.ContentPanel.Controls.Add(f);
 
+        var settingsBox = Card("Ekstra Ayarlar", CardWidth, 120);
+        var sf = NewCardFlow();
+        sf.Controls.Add(StripRow(Check("Fake Game Console (Game Guide yerine Console — kamera)",
+            () => x.FakeConsoleEnabled,
+            v =>
+            {
+                x.FakeConsoleEnabled = v;
+                string client = _settings.Login.ClientPath;
+                if (File.Exists(client))
+                    Task.Run(() => ApplyFakeConsoleSetting(client, quietIfUnchanged: false));
+                else
+                    AppendLog("[Fake Console] Önce Silkroad Bağlantısı sayfasında client yolunu seçin.");
+            })));
+        sf.Controls.Add(new Label
+        {
+            AutoSize = true,
+            ForeColor = DarkTheme.Muted,
+            Text = "Media.pk2 → resinfo\\ginterface.txt: GDR_GAMEGUIDE:CIFGameGuide ⇄ CIFConsole. Client kapalıyken hemen,\naçıksa bir sonraki Client Başlat'ta uygulanır. Dosya boyutu korunur; kapatınca orijinal birebir geri gelir.",
+        });
+        settingsBox.ContentPanel.Controls.Add(sf);
+
         page.Controls.Add(box);
+        page.Controls.Add(settingsBox);
         return page;
     }
 
