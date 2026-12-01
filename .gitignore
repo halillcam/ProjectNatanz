@@ -12,3 +12,4 @@ dist/
 *.deps.json
 *.runtimeconfig.json
 *.etl
+.~lock.*#
