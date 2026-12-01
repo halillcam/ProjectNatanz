@@ -20,13 +20,17 @@ public sealed record CharacterObjInfo(
     byte TypeId1,
     byte TypeId2,
     byte TypeId3,
-    byte TypeId4)
+    byte TypeId4,
+    string? LocalizedName = null)
 {
+    /// <summary>Oyundaki görünen ad (Mangyang, Movoi...); yoksa kod adından türetilir.</summary>
+    public string DisplayName => !string.IsNullOrWhiteSpace(LocalizedName) ? LocalizedName! : ItemDatabase.PrettyCodeName(CodeName);
+
     public bool IsPlayer => TypeId1 == 1 && TypeId2 == 1;
     public bool IsMob => TypeId1 == 1 && TypeId2 == 2 && TypeId3 == 1;
     public bool IsNpc => TypeId1 == 1 && TypeId2 == 2 && TypeId3 == 2;
     public bool IsCos => TypeId1 == 1 && TypeId2 == 2 && TypeId3 == 3;
-    public bool IsStructure => TypeId1 == 1 && TypeId2 == 2 && TypeId3 == 4;
+    public bool IsStructure => TypeId1 == 1 && TypeId2 == 2 && TypeId3 is 4 or 5;
 }
 
 public sealed record SkillInfo(
@@ -35,8 +39,29 @@ public sealed record SkillInfo(
     uint CooldownMs,
     bool IsResSkill,
     bool IsGroupRes,
-    string? LocalizedName = null)
+    string? LocalizedName = null,
+    bool RequiresTarget = true,
+    bool IsAttack = false,
+    bool IsBuff = false,
+    int RangeUnits = 0)
 {
+    /// <summary>El yakma (imbue) skili: Ice/Lightning/Fire Force (SKILL_CH_*_GIGONGTA_*) veya EU *_IMBUE_*.</summary>
+    public bool IsImbue =>
+        CodeName.Contains("_GIGONGTA_", StringComparison.OrdinalIgnoreCase) ||
+        CodeName.Contains("_IMBUE", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Skill seviyesi hariç aile anahtarı (SKILL_CH_SWORD_SMASH_D_05 -> SKILL_CH_SWORD_SMASH_D).</summary>
+    public string FamilyKey
+    {
+        get
+        {
+            int lastUnderscore = CodeName.LastIndexOf('_');
+            if (lastUnderscore > 0 && int.TryParse(CodeName[(lastUnderscore + 1)..], out _))
+                return CodeName[..lastUnderscore];
+            return CodeName;
+        }
+    }
+
     public string DisplayName
     {
         get
@@ -87,8 +112,52 @@ public sealed record ItemInfo(
     byte TypeId1,
     byte TypeId2,
     byte TypeId3,
-    byte TypeId4)
+    byte TypeId4,
+    string? LocalizedName = null)
 {
+    public string DisplayName => !string.IsNullOrWhiteSpace(LocalizedName) ? LocalizedName! : ItemDatabase.PrettyCodeName(CodeName);
+
+    public bool IsEquipment => TypeId1 == 3 && TypeId2 == 1;
+    public bool IsGold => TypeId1 == 3 && TypeId2 == 3 && TypeId3 == 5 && TypeId4 == 0;
+    public bool IsQuestItem => TypeId1 == 3 && TypeId2 == 3 && TypeId3 == 9;
+    public bool IsAmmo => TypeId1 == 3 && TypeId2 == 3 && TypeId3 == 4;
+    public bool IsElixir => CodeName.Contains("ARCHEMY_REINFORCE_RECIPE", StringComparison.OrdinalIgnoreCase);
+    public bool IsTabletOrStone =>
+        CodeName.Contains("ARCHEMY_ATTRTABLET", StringComparison.OrdinalIgnoreCase) ||
+        CodeName.Contains("ARCHEMY_MAGICTABLET", StringComparison.OrdinalIgnoreCase) ||
+        CodeName.Contains("ARCHEMY_ATTRSTONE", StringComparison.OrdinalIgnoreCase) ||
+        CodeName.Contains("ARCHEMY_MAGICSTONE", StringComparison.OrdinalIgnoreCase) ||
+        CodeName.Contains("ARCHEMY_REINFORCE_PROB_UP", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>SOX türü: 0=Normal, 1=Seal of Star, 2=Seal of Moon, 3=Seal of Sun.</summary>
+    public int SoxKind
+    {
+        get
+        {
+            if (!CodeName.EndsWith("_RARE", StringComparison.OrdinalIgnoreCase)) return 0;
+            if (CodeName.EndsWith("_A_RARE", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (CodeName.EndsWith("_B_RARE", StringComparison.OrdinalIgnoreCase)) return 2;
+            if (CodeName.EndsWith("_C_RARE", StringComparison.OrdinalIgnoreCase)) return 3;
+            return 1;
+        }
+    }
+
+    /// <summary>Ekipman / taş derecesi (ITEM_CH_SWORD_05_A -> 5). Bilinmiyorsa 0.</summary>
+    public int Degree
+    {
+        get
+        {
+            var parts = CodeName.Split('_');
+            for (int i = 2; i < parts.Length; i++)
+            {
+                if (parts[i].Length == 2 && char.IsDigit(parts[i][0]) && char.IsDigit(parts[i][1]) &&
+                    int.TryParse(parts[i], out int d) && d is >= 1 and <= 16)
+                    return d;
+            }
+            return 0;
+        }
+    }
+
     /// <summary>0x704C eşya kullanım paketindeki 16-bit tür bayrağı.</summary>
     public ushort UseTypeFlag =>
         (ushort)(CashItem | (TypeId1 << 2) | (TypeId2 << 5) | (TypeId3 << 7) | (TypeId4 << 11));
@@ -135,6 +204,7 @@ public sealed class ItemDatabase
     private readonly Dictionary<uint, ItemInfo> _items = new();
     private readonly Dictionary<uint, CharacterObjInfo> _characters = new();
     private readonly Dictionary<uint, SkillInfo> _resSkills = new();
+    private readonly Dictionary<uint, SkillInfo> _skills = new();
     private readonly HashSet<uint> _gmSkillIds = new();
     private readonly HashSet<uint> _creatorBuffSkillIds = new();
 
@@ -147,6 +217,20 @@ public sealed class ItemDatabase
     public bool TryGet(uint refItemId, out ItemInfo info) => _items.TryGetValue(refItemId, out info!);
     public bool TryGetCharacter(uint refObjId, out CharacterObjInfo info) => _characters.TryGetValue(refObjId, out info!);
     public bool TryGetResSkill(uint skillId, out SkillInfo info) => _resSkills.TryGetValue(skillId, out info!);
+    public bool TryGetSkill(uint skillId, out SkillInfo info) => _skills.TryGetValue(skillId, out info!);
+    public int SkillCount => _skills.Count;
+
+    /// <summary>MOB_CH_MANGYANG_CLON -> Mangyang Clon; ITEM_ETC_HP_POTION_01 -> Hp Potion 01.</summary>
+    public static string PrettyCodeName(string codeName)
+    {
+        if (string.IsNullOrWhiteSpace(codeName)) return "?";
+        var parts = codeName.Split('_', StringSplitOptions.RemoveEmptyEntries).ToList();
+        if (parts.Count > 0 && parts[0] is "MOB" or "NPC" or "ITEM" or "COS" or "STRUCTURE" or "CHAR")
+            parts.RemoveAt(0);
+        if (parts.Count > 1 && parts[0] is "CH" or "EU" or "OA" or "SD" or "TK" or "KK" or "RM" or "WC" or "AM" or "CA" or "TQ" or "JUPITER" or "ETC" or "EVENT")
+            parts.RemoveAt(0);
+        return string.Join(" ", parts.Select(p => p.Length <= 1 ? p : char.ToUpperInvariant(p[0]) + p[1..].ToLowerInvariant()));
+    }
     public IReadOnlyCollection<SkillInfo> GetAllResSkills() => _resSkills.Values;
     public bool IsPlayerObj(uint refObjId) => _characters.TryGetValue(refObjId, out var c) && c.IsPlayer;
     public bool IsGmSkill(uint skillId) => _gmSkillIds.Contains(skillId);
@@ -189,7 +273,11 @@ public sealed class ItemDatabase
             code.Contains("SKILL_EU_CLERIC_RECOVERYA_GROUP", StringComparison.OrdinalIgnoreCase) ||
             code.StartsWith("SKILL_EU_CLERIC_REBIRTHB_", StringComparison.OrdinalIgnoreCase))
             return 2;
-        return 1;
+        if (name.Contains("Rebirth", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("Reverse", StringComparison.OrdinalIgnoreCase) ||
+            name.Contains("Resurrection", StringComparison.OrdinalIgnoreCase))
+            return 1;
+        return 0;
     }
 
     public static ItemDatabase LoadFromMediaPk2(string mediaPk2Path, string key = "169841")
@@ -258,6 +346,21 @@ public sealed class ItemDatabase
             dir = ReadDir(sub.Pos);
         }
 
+        // Tüm SN_* isim çevirilerini (mob, eşya, skill) önce yükle.
+        var nameMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var tf in dir
+            .Where(kv => kv.Value.Type == 2 &&
+                         (kv.Key.StartsWith("textdata_equip&skill", StringComparison.OrdinalIgnoreCase) ||
+                          kv.Key.StartsWith("textdata_object", StringComparison.OrdinalIgnoreCase)))
+            .Select(kv => kv.Key)
+            .ToList())
+        {
+            var entry = dir[tf];
+            byte[] raw = ReadEntry(entry.Pos, entry.Size);
+            if (!TryDecodePlainText(raw, out string text)) continue;
+            ParseSkillNameLookup(text, nameMap);
+        }
+
         IEnumerable<string> itemFiles;
         if (dir.TryGetValue("itemdata.txt", out var manifest) && manifest.Type == 2)
         {
@@ -278,7 +381,7 @@ public sealed class ItemDatabase
         {
             var entry = dir[fileName];
             string text = DecodeText(ReadEntry(entry.Pos, entry.Size));
-            ParseItemDataText(text, db._items);
+            ParseItemDataText(text, db._items, nameMap);
         }
 
         IEnumerable<string> charFiles;
@@ -301,24 +404,10 @@ public sealed class ItemDatabase
         {
             var entry = dir[fileName];
             string text = DecodeText(ReadEntry(entry.Pos, entry.Size));
-            ParseCharacterDataText(text, db._characters);
+            ParseCharacterDataText(text, db._characters, nameMap);
         }
 
-        // Skill isim çevirilerini (SN_SKILL_* -> "Godly Rebirth Art", "Reverse Immolation" vb.) yükle.
-        var skillNameMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var textNameFiles = dir
-            .Where(kv => kv.Value.Type == 2 &&
-                         (kv.Key.StartsWith("textdata_equip&skill", StringComparison.OrdinalIgnoreCase) ||
-                          kv.Key.Equals("textdata_object.txt", StringComparison.OrdinalIgnoreCase)))
-            .Select(kv => kv.Key)
-            .ToList();
-        foreach (var tf in textNameFiles)
-        {
-            var entry = dir[tf];
-            byte[] raw = ReadEntry(entry.Pos, entry.Size);
-            if (!TryDecodePlainText(raw, out string text)) continue;
-            ParseSkillNameLookup(text, skillNameMap);
-        }
+        var skillNameMap = nameMap;
 
         // Hem skilldata.txt manifestindeki hem de klasördeki tüm skilldata_*.txt dosyalarını topla.
         var skillFileSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -356,12 +445,40 @@ public sealed class ItemDatabase
         {
             var entry = dir[fileName];
             byte[] raw = ReadEntry(entry.Pos, entry.Size);
+            if (fileName.EndsWith("enc.txt", StringComparison.OrdinalIgnoreCase) && !(raw.Length >= 2 && raw[0] == 0xFF && raw[1] == 0xFE))
+                raw = DecryptSkillData(raw);
             if (!TryDecodePlainText(raw, out string text)) continue;
             db.SkillFilesParsed++;
-            ParseSkillsText(text, skillNameMap, db._resSkills, db._gmSkillIds, db._creatorBuffSkillIds);
+            ParseSkillsText(text, skillNameMap, db._resSkills, db._gmSkillIds, db._creatorBuffSkillIds, db._skills);
         }
 
         return db;
+    }
+
+    private static byte[]? _skillKey;
+
+    /// <summary>
+    /// skilldata_*enc.txt çözücü: şifreli bayt = düz bayt + anahtar[i % 82665] (mod 256).
+    /// Anahtar, aynı Media.pk2'deki düz/enc dosya çiftlerinden çıkarılıp gömülü kaynak olarak eklendi.
+    /// </summary>
+    public static byte[] DecryptSkillData(byte[] data)
+    {
+        _skillKey ??= LoadSkillKey();
+        if (_skillKey == null || _skillKey.Length == 0) return data;
+        var key = _skillKey;
+        var output = new byte[data.Length];
+        for (int i = 0; i < data.Length; i++)
+            output[i] = (byte)(data[i] - key[i % key.Length]);
+        return output;
+    }
+
+    private static byte[]? LoadSkillKey()
+    {
+        using var s = typeof(ItemDatabase).Assembly.GetManifestResourceStream("skilldata_enc.key");
+        if (s == null) return null;
+        using var ms = new MemoryStream();
+        s.CopyTo(ms);
+        return ms.ToArray();
     }
 
     private static bool TryDecodePlainText(byte[] raw, out string text)
@@ -416,7 +533,9 @@ public sealed class ItemDatabase
             int tab1 = line[2..].IndexOf('\t');
             if (tab1 <= 0) continue;
             var keySpan = line.Slice(2, tab1);
-            if (!keySpan.StartsWith("SN_SKILL_", StringComparison.OrdinalIgnoreCase))
+            if (!keySpan.StartsWith("SN_", StringComparison.OrdinalIgnoreCase) ||
+                keySpan.EndsWith("_TT_DESC", StringComparison.OrdinalIgnoreCase) ||
+                keySpan.EndsWith("_STUDY", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             // Sütun 8 genelde İngilizce isimdir; boşsa satırdaki ilk anlamlı İngilizce sütunu seç.
@@ -463,7 +582,8 @@ public sealed class ItemDatabase
         Dictionary<string, string> skillNameMap,
         Dictionary<uint, SkillInfo> resTarget,
         HashSet<uint> gmSkillIds,
-        HashSet<uint> creatorBuffSkillIds)
+        HashSet<uint> creatorBuffSkillIds,
+        Dictionary<uint, SkillInfo> allSkills)
     {
         var span = text.AsSpan();
         int lineStart = 0;
@@ -483,6 +603,9 @@ public sealed class ItemDatabase
             string uiSkillNameKey = "";
             uint cooldown = 4000;
             bool selectDeadBody = false;
+            byte activity = 2;
+            int range = 0;
+            bool targetRequired = false, groupSelf = false, groupAlly = false, groupParty = false, enemyMob = false;
             bool hasCreatorByte = false;
             bool valid = true;
 
@@ -504,8 +627,29 @@ public sealed class ItemDatabase
                     case 4:
                         basicName = field.ToString();
                         break;
+                    case 8:
+                        byte.TryParse(field, out activity);
+                        break;
                     case 14:
                         uint.TryParse(field.TrimEnd('\r'), out cooldown);
+                        break;
+                    case 21:
+                        int.TryParse(field, out range);
+                        break;
+                    case 22:
+                        targetRequired = field.Length == 1 && field[0] == '1';
+                        break;
+                    case 26:
+                        groupSelf = field.Length == 1 && field[0] == '1';
+                        break;
+                    case 27:
+                        groupAlly = field.Length == 1 && field[0] == '1';
+                        break;
+                    case 28:
+                        groupParty = field.Length == 1 && field[0] == '1';
+                        break;
+                    case 29:
+                        enemyMob = field.Length == 1 && field[0] == '1';
                         break;
                     case 33:
                         // _RefSkill.TargetEtc_SelectDeadBody = 1 (canlandırma skillerine özgü bayrak)
@@ -550,11 +694,25 @@ public sealed class ItemDatabase
             else if (skillNameMap.TryGetValue("SN_" + codeName, out var byCodeName))
                 localizedName = byCodeName;
 
-            if (IsResSkill(codeName, basicName, localizedName, uiSkillNameKey, selectDeadBody))
+            bool isPlayerSkill = codeName.StartsWith("SKILL_CH_", StringComparison.OrdinalIgnoreCase) ||
+                                 codeName.StartsWith("SKILL_EU_", StringComparison.OrdinalIgnoreCase);
+            bool isRes = IsResSkill(codeName, basicName, localizedName, uiSkillNameKey, selectDeadBody);
+            if (isRes)
             {
-                bool isGroup = codeName.Contains("_GROUP", StringComparison.OrdinalIgnoreCase) ||
-                               (localizedName != null && localizedName.Contains("Group", StringComparison.OrdinalIgnoreCase));
-                resTarget[id] = new SkillInfo(id, codeName, cooldown == 0 ? 4000u : cooldown, IsResSkill: true, IsGroupRes: isGroup, LocalizedName: localizedName);
+                // Hedef gerektirmeyen (Target_Required=0) canlandırma skilleri alan/grup Res'tir (Reverse Immolation vb.).
+                bool isGroup = !targetRequired ||
+                               codeName.Contains("_GROUP", StringComparison.OrdinalIgnoreCase);
+                resTarget[id] = new SkillInfo(id, codeName, cooldown == 0 ? 4000u : cooldown, IsResSkill: true, IsGroupRes: isGroup,
+                    LocalizedName: localizedName, RequiresTarget: targetRequired, RangeUnits: range);
+            }
+
+            if (isPlayerSkill && activity != 0 &&
+                !codeName.Contains("_PASSIVE", StringComparison.OrdinalIgnoreCase))
+            {
+                bool isAttack = targetRequired && enemyMob;
+                bool isBuff = !isRes && !enemyMob && (!targetRequired || groupSelf || groupAlly || groupParty);
+                allSkills[id] = new SkillInfo(id, codeName, cooldown == 0 ? 1000u : cooldown, IsResSkill: isRes, IsGroupRes: isRes && !targetRequired,
+                    LocalizedName: localizedName, RequiresTarget: targetRequired, IsAttack: isAttack, IsBuff: isBuff, RangeUnits: range);
             }
         }
     }
@@ -605,7 +763,7 @@ public sealed class ItemDatabase
                name.Equals("Reverse", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void ParseCharacterDataText(string text, Dictionary<uint, CharacterObjInfo> target)
+    private static void ParseCharacterDataText(string text, Dictionary<uint, CharacterObjInfo> target, Dictionary<string, string> nameMap)
     {
         var span = text.AsSpan();
         int lineStart = 0;
@@ -621,6 +779,7 @@ public sealed class ItemDatabase
             int pos = 2;
             uint id = 0;
             string codeName = "";
+            string nameKey = "";
             byte t1 = 0, t2 = 0, t3 = 0, t4 = 0;
             bool valid = true;
 
@@ -639,6 +798,9 @@ public sealed class ItemDatabase
                     case 2:
                         codeName = field.ToString();
                         break;
+                    case 5:
+                        nameKey = field.ToString();
+                        break;
                     case 9:
                         byte.TryParse(field, out t1);
                         break;
@@ -656,7 +818,10 @@ public sealed class ItemDatabase
             }
 
             if (valid && id != 0)
-                target[id] = new CharacterObjInfo(id, codeName, t1, t2, t3, t4);
+            {
+                nameMap.TryGetValue(nameKey, out var localized);
+                target[id] = new CharacterObjInfo(id, codeName, t1, t2, t3, t4, localized);
+            }
         }
     }
 
@@ -667,7 +832,7 @@ public sealed class ItemDatabase
         return Encoding.UTF8.GetString(bytes);
     }
 
-    private static void ParseItemDataText(string text, Dictionary<uint, ItemInfo> target)
+    private static void ParseItemDataText(string text, Dictionary<uint, ItemInfo> target, Dictionary<string, string> nameMap)
     {
         var span = text.AsSpan();
         int lineStart = 0;
@@ -684,6 +849,7 @@ public sealed class ItemDatabase
             int pos = 2;
             uint id = 0;
             string codeName = "";
+            string nameKey = "";
             byte cash = 0, t1 = 0, t2 = 0, t3 = 0, t4 = 0;
             bool valid = true;
 
@@ -701,6 +867,9 @@ public sealed class ItemDatabase
                         break;
                     case 2:
                         codeName = field.ToString();
+                        break;
+                    case 5:
+                        nameKey = field.ToString();
                         break;
                     case 7:
                         byte.TryParse(field, out cash);
@@ -722,7 +891,10 @@ public sealed class ItemDatabase
             }
 
             if (valid && id != 0)
-                target[id] = new ItemInfo(id, codeName, cash, t1, t2, t3, t4);
+            {
+                nameMap.TryGetValue(nameKey, out var localized);
+                target[id] = new ItemInfo(id, codeName, cash, t1, t2, t3, t4, localized);
+            }
         }
     }
 }

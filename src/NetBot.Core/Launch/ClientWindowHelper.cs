@@ -26,6 +26,53 @@ public sealed class ClientWindowHelper
         IsHidden = false;
     }
 
+    public bool HasClient => _clientPid != 0;
+    public int ClientPid => _clientPid;
+
+    /// <summary>Başlatılan client süreci hâlâ çalışıyor mu.</summary>
+    public bool IsClientRunning()
+    {
+        if (_clientPid == 0) return false;
+        try
+        {
+            using var p = Process.GetProcessById(_clientPid);
+            return !p.HasExited;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Başlatılan sro_client.exe sürecini sonlandırır.</summary>
+    public bool Kill(Action<string>? log = null)
+    {
+        if (_clientPid == 0)
+        {
+            log?.Invoke("Kapatılacak client bulunamadı (bu oturumda başlatılmadı).");
+            return false;
+        }
+        try
+        {
+            using var proc = Process.GetProcessById(_clientPid);
+            proc.Kill(entireProcessTree: true);
+            log?.Invoke($"Client kapatıldı (pid {_clientPid}).");
+        }
+        catch (ArgumentException)
+        {
+            log?.Invoke("Client zaten kapalı.");
+        }
+        catch (Exception ex)
+        {
+            log?.Invoke($"Client kapatılamadı: {ex.Message}");
+            return false;
+        }
+        _clientPid = 0;
+        _hiddenWindows.Clear();
+        IsHidden = false;
+        return true;
+    }
+
     /// <summary>Client penceresinin görünürlüğünü değiştirir. Yeni gizlilik durumunu döner.</summary>
     public bool Toggle(Action<string>? log = null)
     {

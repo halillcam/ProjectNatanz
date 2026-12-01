@@ -10,6 +10,10 @@ public sealed class BotSettings
     public GmRadarSettings GmRadar { get; set; } = new();
     public PartyCommandSettings PartyCommand { get; set; } = new();
     public TargetSupportSettings TargetSupport { get; set; } = new();
+    public AttackSettings Attack { get; set; } = new();
+    public PickupSettings Pickup { get; set; } = new();
+    public AlertSettings Alerts { get; set; } = new();
+    public ExtraSettings Extra { get; set; } = new();
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private static readonly object IoLock = new();
@@ -86,59 +90,15 @@ public sealed class BotSettings
     /// </summary>
     public void CopyCharacterSettingsFrom(BotSettings source)
     {
-        var sp = source.Protection;
-        Protection.UseHpPotion = sp.UseHpPotion;
-        Protection.HpPotionPercent = sp.HpPotionPercent;
-        Protection.UseMpPotion = sp.UseMpPotion;
-        Protection.MpPotionPercent = sp.MpPotionPercent;
-        Protection.UseVigorPotion = sp.UseVigorPotion;
-        Protection.VigorHpPercent = sp.VigorHpPercent;
-        Protection.VigorMpPercent = sp.VigorMpPercent;
-        Protection.UseUniversalPill = sp.UseUniversalPill;
-        Protection.UsePurificationPill = sp.UsePurificationPill;
-        Protection.PotionCooldownMs = sp.PotionCooldownMs;
-        Protection.UseDelayMs = sp.UseDelayMs;
-        Protection.UseDelayJitterMs = sp.UseDelayJitterMs;
-        Protection.AlertOnPlayerAttack = sp.AlertOnPlayerAttack;
-        Protection.PlayerAttackSoundPath = sp.PlayerAttackSoundPath;
-        Protection.AlertVolumePercent = sp.AlertVolumePercent;
-
-        var sg = source.GmRadar;
-        GmRadar.Enabled = sg.Enabled;
-        GmRadar.StopTargetSupportOnGm = sg.StopTargetSupportOnGm;
-        GmRadar.AlarmSoundPath = sg.AlarmSoundPath;
-        GmRadar.AlarmVolumePercent = sg.AlarmVolumePercent;
-        GmRadar.WatchList = new List<string>(sg.WatchList);
-        GmRadar.WhitelistCsv = sg.WhitelistCsv;
-
-        var sc = source.PartyCommand;
-        PartyCommand.Enabled = sc.Enabled;
-        PartyCommand.CommanderName = sc.CommanderName;
-        PartyCommand.Commanders = new List<string>(sc.Commanders);
-        PartyCommand.MaxRange = sc.MaxRange;
-        PartyCommand.AllowTrace = sc.AllowTrace;
-        PartyCommand.AllowMove = sc.AllowMove;
-        PartyCommand.AllowStop = sc.AllowStop;
-        PartyCommand.AllowSit = sc.AllowSit;
-        PartyCommand.AllowReturn = sc.AllowReturn;
-        PartyCommand.AutoResEnabled = sc.AutoResEnabled;
-        PartyCommand.SelectedResSkillId = sc.SelectedResSkillId;
-        PartyCommand.ResRangeMeters = sc.ResRangeMeters;
+        SettingsCopier.CopyInto(source.Protection, Protection);
+        SettingsCopier.CopyInto(source.GmRadar, GmRadar);
+        SettingsCopier.CopyInto(source.PartyCommand, PartyCommand);
         PartyCommand.EnsureMigrated();
-
-        var st = source.TargetSupport;
-        TargetSupport.Enabled = st.Enabled;
-        TargetSupport.PrimaryMaster = st.PrimaryMaster;
-        TargetSupport.BackupMaster = st.BackupMaster;
-        TargetSupport.MaxRange = st.MaxRange;
-        TargetSupport.MaxRangeMeters = st.MaxRangeMeters;
-        TargetSupport.MinDelayMs = st.MinDelayMs;
-        TargetSupport.MaxDelayMs = st.MaxDelayMs;
-        TargetSupport.SwitchCooldownMs = st.SwitchCooldownMs;
-        TargetSupport.PlayersOnly = st.PlayersOnly;
-        TargetSupport.ReturnToPrimaryWhenAlive = st.ReturnToPrimaryWhenAlive;
-        TargetSupport.Hotkey = st.Hotkey;
-        TargetSupport.HotkeyMode = st.HotkeyMode;
+        SettingsCopier.CopyInto(source.TargetSupport, TargetSupport);
+        SettingsCopier.CopyInto(source.Attack, Attack);
+        SettingsCopier.CopyInto(source.Pickup, Pickup);
+        SettingsCopier.CopyInto(source.Alerts, Alerts);
+        SettingsCopier.CopyInto(source.Extra, Extra);
     }
 }
 
@@ -168,6 +128,8 @@ public sealed class LoginSettings
     public bool UseHostsRedirect { get; set; } = true;
     /// <summary>Client'ın bağlandığı hedef portları pktmon SYN + GetExtendedTcpTable ile logla.</summary>
     public bool MonitorClientPorts { get; set; } = true;
+    /// <summary>Oyundan "Çıkış" sonrası takılı kalan (beyaz ekran) sro_client.exe sürecini otomatik kapat.</summary>
+    public bool AutoCloseClientOnExit { get; set; } = true;
 }
 
 public sealed class ProtectionSettings
@@ -179,6 +141,14 @@ public sealed class ProtectionSettings
     public bool UseVigorPotion { get; set; } = true;
     public int VigorHpPercent { get; set; } = 40;
     public int VigorMpPercent { get; set; } = 30;
+    /// <summary>Vigor HP düşüşünde kullanılsın.</summary>
+    public bool VigorForHp { get; set; } = true;
+    /// <summary>Vigor MP düşüşünde kullanılsın.</summary>
+    public bool VigorForMp { get; set; } = true;
+    /// <summary>Kullanıcının çantadan seçtiği spesifik pot RefItemId'leri (0 = otomatik).</summary>
+    public uint HpPotionItemId { get; set; }
+    public uint MpPotionItemId { get; set; }
+    public uint VigorPotionItemId { get; set; }
     public bool UseUniversalPill { get; set; } = true;
     public bool UsePurificationPill { get; set; } = false;
     /// <summary>Aynı tip pot iki kez basılmasın diye bekleme süresi (ms).</summary>
@@ -328,9 +298,9 @@ public sealed class GmRadarSettings
     {
         if (string.IsNullOrWhiteSpace(characterName)) return false;
         string trimmed = characterName.Trim();
+        // Yalnızca tam isim eşleşmesi (kelime içi harf eşleşmesi yanlış alarm üretir).
         return WatchList.Any(w =>
             !string.IsNullOrWhiteSpace(w) &&
-            (trimmed.Equals(w.Trim(), StringComparison.OrdinalIgnoreCase) ||
-             trimmed.Contains(w.Trim(), StringComparison.OrdinalIgnoreCase)));
+            trimmed.Equals(w.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 }

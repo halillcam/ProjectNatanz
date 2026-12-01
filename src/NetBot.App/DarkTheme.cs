@@ -13,44 +13,44 @@ internal static class DarkTheme
         typeof(Control).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic);
 
     // Klasik Silkroad Online Option Penceresi Paleti
-    public static readonly Color Bg = Color.FromArgb(0x1A, 0x1B, 0x1E);               // Koyu taş antrasit ana zemin
-    public static readonly Color Surface = Color.FromArgb(0x24, 0x25, 0x29);          // Koyu şerit panel / kart
-    public static readonly Color StripBg = Color.FromArgb(0x21, 0x22, 0x26);          // Ayar satırı şerit kutusu
-    public static readonly Color Input = Color.FromArgb(0x14, 0x15, 0x18);            // Koyu girdi zemini
-    public static readonly Color LogBg = Color.FromArgb(0x12, 0x13, 0x16);            // Alt konsol zemini
+    public static readonly Color Bg = Color.FromArgb(0x12, 0x12, 0x12);               // Koyu taş antrasit ana zemin
+    public static readonly Color Surface = Color.FromArgb(0x1C, 0x1C, 0x1C);          // Koyu şerit panel / kart
+    public static readonly Color StripBg = Color.FromArgb(0x22, 0x22, 0x22);          // Ayar satırı şerit kutusu
+    public static readonly Color Input = Color.FromArgb(0x08, 0x08, 0x08);            // Koyu girdi zemini
+    public static readonly Color LogBg = Color.FromArgb(0x0B, 0x0B, 0x0B);            // Alt konsol zemini
 
     // Antik Altın / Bronz Çerçeveler
-    public static readonly Color Border = Color.FromArgb(0x6E, 0x62, 0x45);           // Ana antik altın/bronz çerçeve
-    public static readonly Color BorderLight = Color.FromArgb(0x96, 0x86, 0x5F);      // Açık altın kenar vurgusu
-    public static readonly Color BorderSubtle = Color.FromArgb(0x46, 0x3F, 0x2E);     // İç şerit ince kenarlık
-    public static readonly Color GoldTitle = Color.FromArgb(0xE2, 0xCF, 0xA2);        // Kart başlık altın-krem rengi
+    public static readonly Color Border = Color.FromArgb(0x8C, 0x7A, 0x4E);           // Ana antik altın/bronz çerçeve
+    public static readonly Color BorderLight = Color.FromArgb(0xD6, 0xC0, 0x80);      // Açık altın kenar vurgusu
+    public static readonly Color BorderSubtle = Color.FromArgb(0x4C, 0x4C, 0x4C);     // İç şerit ince kenarlık
+    public static readonly Color GoldTitle = Color.FromArgb(0xEC, 0xC8, 0x6A);        // Kart başlık altın-krem rengi
 
     // Sekme Renkleri (Aktif Buz Mavisi / Pasif Koyu Antrasit)
-    public static readonly Color TabActiveTop = Color.FromArgb(0x4D, 0xA6, 0xE8);     // Parlak buz mavisi üst
-    public static readonly Color TabActiveBottom = Color.FromArgb(0x2D, 0x7B, 0xB8);  // Parlak buz mavisi alt
-    public static readonly Color TabActiveBorder = Color.FromArgb(0x88, 0xCC, 0xF8);  // Buz mavisi kenar parlaması
-    public static readonly Color TabInactiveTop = Color.FromArgb(0x2D, 0x2E, 0x33);   // Pasif sekme üst
-    public static readonly Color TabInactiveBottom = Color.FromArgb(0x1E, 0x1F, 0x23);// Pasif sekme alt
-    public static readonly Color TabHoverTop = Color.FromArgb(0x38, 0x3A, 0x40);
+    public static readonly Color TabActiveTop = Color.FromArgb(0x5C, 0x95, 0xD4);     // Parlak buz mavisi üst
+    public static readonly Color TabActiveBottom = Color.FromArgb(0x23, 0x4F, 0x8E);  // Parlak buz mavisi alt
+    public static readonly Color TabActiveBorder = Color.FromArgb(0xA4, 0xC8, 0xF2);  // Buz mavisi kenar parlaması
+    public static readonly Color TabInactiveTop = Color.FromArgb(0x2C, 0x30, 0x48);   // Pasif sekme üst
+    public static readonly Color TabInactiveBottom = Color.FromArgb(0x1A, 0x1C, 0x2C);// Pasif sekme alt
+    public static readonly Color TabHoverTop = Color.FromArgb(0x2E, 0x34, 0x4C);
 
     // Klasik SRO Antik Altın-Bronz Buton Gradyanı
-    public static readonly Color ButtonTop = Color.FromArgb(0x6B, 0x5D, 0x42);
-    public static readonly Color ButtonBottom = Color.FromArgb(0x4A, 0x3F, 0x2C);
-    public static readonly Color ButtonHoverTop = Color.FromArgb(0x7F, 0x6F, 0x50);
-    public static readonly Color ButtonHoverBottom = Color.FromArgb(0x5B, 0x4E, 0x37);
-    public static readonly Color ButtonPressedTop = Color.FromArgb(0x3F, 0x36, 0x25);
-    public static readonly Color ButtonPressedBottom = Color.FromArgb(0x5F, 0x51, 0x39);
-    public static readonly Color ButtonDisabledBg = Color.FromArgb(0x2A, 0x29, 0x27);
+    public static readonly Color ButtonTop = Color.FromArgb(0x8E, 0x7D, 0x4E);
+    public static readonly Color ButtonBottom = Color.FromArgb(0x57, 0x4A, 0x29);
+    public static readonly Color ButtonHoverTop = Color.FromArgb(0xA6, 0x93, 0x5E);
+    public static readonly Color ButtonHoverBottom = Color.FromArgb(0x68, 0x58, 0x32);
+    public static readonly Color ButtonPressedTop = Color.FromArgb(0x48, 0x3C, 0x20);
+    public static readonly Color ButtonPressedBottom = Color.FromArgb(0x66, 0x57, 0x31);
+    public static readonly Color ButtonDisabledBg = Color.FromArgb(0x2A, 0x2A, 0x2A);
 
     // Checkbox Tik (Parlak Turuncu-Kırmızı)
-    public static readonly Color CheckTick = Color.FromArgb(0xD9, 0x4E, 0x28);
-    public static readonly Color CheckTickHighlight = Color.FromArgb(0xF5, 0x7A, 0x4A);
+    public static readonly Color CheckTick = Color.FromArgb(0xE3, 0x36, 0x24);
+    public static readonly Color CheckTickHighlight = Color.FromArgb(0xFF, 0x7C, 0x5C);
 
     // Metin & Durum Renkleri
-    public static readonly Color Text = Color.FromArgb(0xF2, 0xEC, 0xE1);             // Krem / Beyaz
-    public static readonly Color Muted = Color.FromArgb(0xA6, 0x9F, 0x92);            // Açık taş grisi
-    public static readonly Color Accent = Color.FromArgb(0x4D, 0xA6, 0xE8);
-    public static readonly Color AccentDark = Color.FromArgb(0x2D, 0x7B, 0xB8);
+    public static readonly Color Text = Color.FromArgb(0xEC, 0xEC, 0xEC);             // Krem / Beyaz
+    public static readonly Color Muted = Color.FromArgb(0xA2, 0xA2, 0xA2);            // Açık taş grisi
+    public static readonly Color Accent = Color.FromArgb(0x5C, 0x95, 0xD4);
+    public static readonly Color AccentDark = Color.FromArgb(0x23, 0x4F, 0x8E);
     public static readonly Color Success = Color.FromArgb(0x65, 0xDF, 0x8A);
     public static readonly Color Danger = Color.FromArgb(0xFF, 0x52, 0x52);
     public static readonly Color AlarmRed = Color.FromArgb(0xFF, 0x42, 0x42);
@@ -58,9 +58,9 @@ internal static class DarkTheme
     public static readonly Color HpFill = Color.FromArgb(0xC9, 0x2A, 0x2A);
     public static readonly Color MpFill = Color.FromArgb(0x2B, 0x6C, 0xB0);
 
-    public static readonly Font UiFont = new("Segoe UI", 9.25f, FontStyle.Regular);
-    public static readonly Font BoldFont = new("Segoe UI", 9.25f, FontStyle.Bold);
-    public static readonly Font TitleFont = new("Segoe UI", 9.5f, FontStyle.Bold);
+    public static readonly Font UiFont = new("Tahoma", 8.75f, FontStyle.Regular);
+    public static readonly Font BoldFont = new("Tahoma", 8.75f, FontStyle.Bold);
+    public static readonly Font TitleFont = new("Tahoma", 9f, FontStyle.Bold);
     public static readonly Font MonoFont = new("Consolas", 9f, FontStyle.Regular);
     public static readonly Font MonoBoldFont = new("Consolas", 9f, FontStyle.Bold);
 
@@ -380,7 +380,7 @@ internal sealed class SroTabControl : TabControl
                 selected ? DarkTheme.BoldFont : DarkTheme.UiFont,
                 rect,
                 selected ? Color.White : (hovered ? DarkTheme.Text : DarkTheme.Muted),
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
 
         if (TabCount > 0)
@@ -423,7 +423,7 @@ internal sealed class SroButton : Button
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
         Cursor = Cursors.Hand;
-        Font = DarkTheme.BoldFont;
+        Font = DarkTheme.UiFont;
         ForeColor = DarkTheme.Text;
         BackColor = DarkTheme.ButtonBottom;
         Padding = new Padding(10, 4, 10, 4);
@@ -493,8 +493,10 @@ internal sealed class SroButton : Button
             using var hiPen = new Pen(Color.FromArgb(_pressed ? 40 : 95, 0xE6, 0xD3, 0xA3));
             g.DrawLine(hiPen, 1, 1, Width - 2, 1);
 
-            using var borderPen = new Pen(_hovered ? DarkTheme.BorderLight : DarkTheme.Border);
+            using var borderPen = new Pen(_hovered ? DarkTheme.BorderLight : Color.FromArgb(0xB8, 0xA4, 0x6C));
             g.DrawRectangle(borderPen, rect);
+            using var innerPen = new Pen(Color.FromArgb(110, 0, 0, 0));
+            g.DrawRectangle(innerPen, 1, 1, Width - 3, Height - 3);
 
             if (AccentIndicator.HasValue)
             {
@@ -514,7 +516,7 @@ internal sealed class SroButton : Button
             var shadowRect = textRect;
             shadowRect.Offset(1, 1);
             TextRenderer.DrawText(g, Text, Font, shadowRect, Color.FromArgb(180, 14, 12, 10),
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
         TextRenderer.DrawText(
@@ -523,7 +525,7 @@ internal sealed class SroButton : Button
             Font,
             textRect,
             Enabled ? DarkTheme.Text : Color.FromArgb(0x74, 0x6F, 0x66),
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
     }
 }
 
@@ -590,7 +592,7 @@ internal sealed class SroCheckBox : CheckBox
         using (var bgBrush = new SolidBrush(DarkTheme.Input))
             g.FillRectangle(bgBrush, boxRect);
 
-        using (var borderPen = new Pen(_hovered ? DarkTheme.BorderLight : DarkTheme.Border, 1f))
+        using (var borderPen = new Pen(_hovered ? Color.FromArgb(0xB4, 0xB4, 0xB4) : Color.FromArgb(0x7A, 0x7A, 0x7A), 1f))
             g.DrawRectangle(borderPen, boxRect);
 
         using (var innerPen = new Pen(Color.FromArgb(140, 8, 8, 10), 1f))
@@ -628,7 +630,7 @@ internal sealed class SroCheckBox : CheckBox
             Font,
             textRect,
             Enabled ? DarkTheme.Text : DarkTheme.Muted,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
     }
 }
 
@@ -693,7 +695,7 @@ internal sealed class SroGroupBox : Panel
             DarkTheme.TitleFont,
             titleRect,
             DarkTheme.GoldTitle,
-            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
 
         using var goldPen = new Pen(DarkTheme.Border, 1f);
         using var subPen = new Pen(DarkTheme.BorderSubtle, 1f);
@@ -728,7 +730,10 @@ internal sealed class SroSettingStrip : FlowLayoutPanel
     {
         var g = e.Graphics;
         var rect = new Rectangle(0, 0, Width - 1, Height - 1);
-        using var bg = new SolidBrush(DarkTheme.StripBg);
+        if (rect.Width <= 1 || rect.Height <= 1) return;
+        using var bg = new System.Drawing.Drawing2D.LinearGradientBrush(rect,
+            Color.FromArgb(0x2A, 0x2A, 0x2A), Color.FromArgb(0x1B, 0x1B, 0x1B),
+            System.Drawing.Drawing2D.LinearGradientMode.Vertical);
         using var border = new Pen(DarkTheme.BorderSubtle);
         g.FillRectangle(bg, rect);
         g.DrawRectangle(border, rect);
@@ -800,9 +805,9 @@ internal sealed class SroBar : Control
         var shadow = ClientRectangle;
         shadow.Offset(1, 1);
         TextRenderer.DrawText(g, _overlayText, Font, shadow, Color.FromArgb(190, 0, 0, 0),
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         TextRenderer.DrawText(g, _overlayText, Font, ClientRectangle, DarkTheme.Text,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
     }
 }
 

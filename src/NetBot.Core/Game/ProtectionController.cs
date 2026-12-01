@@ -130,20 +130,21 @@ public sealed class ProtectionController : IBotModule
             int cooldown = Math.Max(100, _settings.PotionCooldownMs);
 
             // 1. Vigor
-            bool needVigor = _settings.UseVigorPotion &&
-                (me.HpPercent < _settings.VigorHpPercent || (me.MaxMp > 0 && me.MpPercent < _settings.VigorMpPercent));
+            bool vigorHp = _settings.VigorForHp && me.HpPercent < _settings.VigorHpPercent;
+            bool vigorMp = _settings.VigorForMp && me.MaxMp > 0 && me.MpPercent < _settings.VigorMpPercent;
+            bool needVigor = _settings.UseVigorPotion && (vigorHp || vigorMp);
             ProcessDelayedUse(needVigor, now, cooldown, ref _lastVigorMs, ref _pendingVigorDueMs,
-                () => TryUseConsumable(ConsumableKind.VigorPotion, $"Vigor (HP %{me.HpPercent}, MP %{me.MpPercent})"));
+                () => TryUseConsumable(ConsumableKind.VigorPotion, $"Vigor (HP %{me.HpPercent}, MP %{me.MpPercent})", _settings.VigorPotionItemId));
 
             // 2. HP Pot
             bool needHp = _settings.UseHpPotion && me.HpPercent < _settings.HpPotionPercent;
             ProcessDelayedUse(needHp, now, cooldown, ref _lastHpMs, ref _pendingHpDueMs,
-                () => TryUseConsumable(ConsumableKind.HpPotion, $"HP pot (HP %{me.HpPercent})"));
+                () => TryUseConsumable(ConsumableKind.HpPotion, $"HP pot (HP %{me.HpPercent})", _settings.HpPotionItemId));
 
             // 3. MP Pot
             bool needMp = _settings.UseMpPotion && me.MaxMp > 0 && me.MpPercent < _settings.MpPotionPercent;
             ProcessDelayedUse(needMp, now, cooldown, ref _lastMpMs, ref _pendingMpDueMs,
-                () => TryUseConsumable(ConsumableKind.MpPotion, $"MP pot (MP %{me.MpPercent})"));
+                () => TryUseConsumable(ConsumableKind.MpPotion, $"MP pot (MP %{me.MpPercent})", _settings.MpPotionItemId));
 
             // 4. Universal / Purification Pill
             bool needPill = me.HasBadStatus && (_settings.UseUniversalPill || _settings.UsePurificationPill);
@@ -205,9 +206,9 @@ public sealed class ProtectionController : IBotModule
             lastUseMs = now;
     }
 
-    private bool TryUseConsumable(ConsumableKind kind, string reason)
+    private bool TryUseConsumable(ConsumableKind kind, string reason, uint preferredRefItemId = 0)
     {
-        var item = _game.FindConsumable(kind);
+        var item = _game.FindConsumable(kind, preferredRefItemId);
         if (item?.Info == null) return false;
 
         var packet = new Packet(ClientUseItem, encrypted: true)

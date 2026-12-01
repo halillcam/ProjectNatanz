@@ -13,9 +13,13 @@ public sealed class AlertSoundPlayer : IDisposable
     private readonly object _lock = new();
     private bool _disposed;
 
+    /// <summary>Genel ses seviyesi (Master Volume, %0-%100). Tüm uyarı seviyeleriyle çarpılır.</summary>
+    public Func<int>? MasterVolume { get; set; }
+
     public void Play(string? filePath, int volumePercent)
     {
-        int vol = Math.Clamp(volumePercent, 0, 100);
+        int master = Math.Clamp(MasterVolume?.Invoke() ?? 100, 0, 100);
+        int vol = Math.Clamp(volumePercent, 0, 100) * master / 100;
         if (vol == 0) return;
 
         lock (_lock)

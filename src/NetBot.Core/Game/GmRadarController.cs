@@ -119,52 +119,20 @@ public sealed class GmRadarController : IBotModule
             return "İzleme Listesi";
 
         if (MatchesStaffKeyword(entity.Name))
-            return "Yetkili/GM İsim Eşleşmesi";
+            return "Parantezli Yetkili Etiketi";
 
         return null;
     }
 
+    /// <summary>
+    /// Yalnızca nick içinde köşeli [ ] veya normal ( ) parantez bulunan yetkili etiketlerini yakalar
+    /// (ör. [GM]Ali, (GA)Veli). Alt tire ve kelime içi harf eşleşmeleri (GATTUSO, Mega_X) alarm üretmez.
+    /// </summary>
     public static bool MatchesStaffKeyword(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
             return false;
-
-        string trimmed = name.Trim();
-
-        if (trimmed.Contains("Event", StringComparison.OrdinalIgnoreCase) ||
-            trimmed.Contains("Admin", StringComparison.OrdinalIgnoreCase) ||
-            trimmed.Contains("Support", StringComparison.OrdinalIgnoreCase) ||
-            trimmed.Contains("GM", StringComparison.OrdinalIgnoreCase))
-        {
-            return true;
-        }
-
-        // 2 harfli "GA" için normal kelimelerle (ör. Galaxy, Mega, Gazi) yanlış alarmı önle,
-        // [GA], (GA), GA_, _GA, -GA, GA1, GANick, NickGA gibi yetkili etiketlerini yakala.
-        if (trimmed.Equals("GA", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        int idx = 0;
-        while ((idx = trimmed.IndexOf("GA", idx, StringComparison.OrdinalIgnoreCase)) >= 0)
-        {
-            bool leftBoundary = idx == 0 || !char.IsLetter(trimmed[idx - 1]);
-            bool rightBoundary = idx + 2 >= trimmed.Length || !char.IsLetter(trimmed[idx + 2]);
-            bool startsWithGaUpper = idx == 0 && idx + 2 < trimmed.Length &&
-                                     char.IsUpper(trimmed[0]) && char.IsUpper(trimmed[1]) &&
-                                     (char.IsUpper(trimmed[2]) || !char.IsLetter(trimmed[2]));
-            bool endsWithGaUpper = idx + 2 == trimmed.Length &&
-                                   char.IsUpper(trimmed[idx]) && char.IsUpper(trimmed[idx + 1]);
-
-            if ((leftBoundary && rightBoundary) || startsWithGaUpper || endsWithGaUpper ||
-                (leftBoundary && idx + 2 < trimmed.Length && char.IsDigit(trimmed[idx + 2])))
-            {
-                return true;
-            }
-
-            idx += 2;
-        }
-
-        return false;
+        return name.IndexOfAny(new[] { '[', ']', '(', ')' }) >= 0;
     }
 
     private void TriggerAlert(string nick, uint uniqueId, string reason)

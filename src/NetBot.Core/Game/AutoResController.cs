@@ -23,9 +23,12 @@ public sealed class AutoResController : IBotModule
     private int _ticking;
     private bool _active;
     private long _lastCastMs;
+    private long _lastMoveMs;
+    private volatile bool _awaitingResult;
 
     public string Name => "Otomatik Res";
-    public bool AlwaysActiveWhenConnected => false;
+    /// <summary>Parti & CMD bölümünün parçası: Botu Başlat/Durdur'dan bağımsız, oyuna bağlıyken hep çalışır.</summary>
+    public bool AlwaysActiveWhenConnected => true;
 
     public AutoResController(
         GameState game,
@@ -49,6 +52,18 @@ public sealed class AutoResController : IBotModule
         _sendToServer = sendToServer;
         _log = log;
         _timer = new Timer(_ => Tick(), null, Timeout.Infinite, Timeout.Infinite);
+        _game.MyActionResult += OnActionResult;
+    }
+
+    private void OnActionResult(bool ok, ushort error)
+    {
+        if (!_awaitingResult) return;
+        _awaitingResult = false;
+        if (!ok)
+        {
+            _log?.Invoke($"[Otomatik Res] Sunucu Res skilini reddetti (hata 0x{error:X4}). Skill seviyesi açık değilse listeden açık olan seviyeyi seçin veya skili oyunda bir kez elle kullanın.");
+            _lastCastMs = Environment.TickCount64 - 2000; // kısa sürede tekrar dene
+        }
     }
 
     public void Start()
@@ -90,25 +105,35 @@ public sealed class AutoResController : IBotModule
             if (deadAlly == null)
                 return;
 
-            if (resSkill.IsGroupRes)
+            bool targeted = resSkill.RequiresTarget && !resSkill.IsGroupRes;
+            if (targeted)
             {
-                _sendToServer(new Packet(ClientActionCommand)
-                    .WriteByte(1)
-                    .WriteByte(4)
-                    .WriteUInt(resSkill.Id)
-                    .WriteByte(0));
+                // Tekli Res (Soul/Ghost/Spirit/Return/Godly Rebirth Art, Cleric Rebirth) skill menzili: 150 birim = 15 m.
+                float castRange = resSkill.RangeUnits > 0 ? resSkill.RangeUnits / 10f : 15f;
+                if (me.Position.IsValid && deadAlly.Position.IsValid)
+                {
+                    float dist = me.Position.DistanceTo(deadAlly.Position);
+                    if (dist > castRange - 1f)
+                    {
+                        if (now - _lastMoveMs > 1500)
+                        {
+                            _sendToServer(GamePackets.Move(GamePackets.PointTowards(me.Position, deadAlly.Position, Math.Max(2f, castRange - 4f))));
+                            _lastMoveMs = now;
+                            _log?.Invoke($"[Otomatik Res] {deadAlly.Name} {dist:0} m uzakta, Res menziline ({castRange:0} m) yürünüyor.");
+                        }
+                        return;
+                    }
+                }
+
+                _sendToServer(GamePackets.Select(deadAlly.UniqueId));
+                _sendToServer(GamePackets.CastSkill(resSkill.Id, deadAlly.UniqueId));
             }
             else
             {
-                _sendToServer(new Packet(ClientSelectTarget).WriteUInt(deadAlly.UniqueId));
-                _sendToServer(new Packet(ClientActionCommand)
-                    .WriteByte(1)
-                    .WriteByte(4)
-                    .WriteUInt(resSkill.Id)
-                    .WriteByte(1)
-                    .WriteUInt(deadAlly.UniqueId));
+                _sendToServer(GamePackets.CastSkill(resSkill.Id, 0));
             }
 
+            _awaitingResult = true;
             _lastCastMs = now;
             _log?.Invoke($"[Otomatik Res] {deadAlly.Name} canlandırılıyor ({resSkill.DisplayName})");
         }
@@ -129,9 +154,19 @@ public sealed class AutoResController : IBotModule
 
         if (_settings.SelectedResSkillId != 0)
         {
-            var chosen = learned.FirstOrDefault(s => s.Id == _settings.SelectedResSkillId)
-                         ?? catalog.FirstOrDefault(s => s.Id == _settings.SelectedResSkillId);
+            var chosen = learned.FirstOrDefault(s => s.Id == _settings.SelectedResSkillId);
             if (chosen != null) return chosen;
+
+            // Katalogdan (sunucudaki en yüksek seviye) seçildiyse karakterin açık olan aynı aile seviyesini kullan.
+            var fromCatalog = catalog.FirstOrDefault(s => s.Id == _settings.SelectedResSkillId);
+            if (fromCatalog != null)
+            {
+                var sameFamily = learned
+                    .Where(s => s.FamilyKey.Equals(fromCatalog.FamilyKey, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(s => s.Id)
+                    .FirstOrDefault();
+                return sameFamily ?? fromCatalog;
+            }
 
             return new SkillInfo(
                 _settings.SelectedResSkillId,
@@ -142,11 +177,9 @@ public sealed class AutoResController : IBotModule
                 LocalizedName: "Seçili Res Skili");
         }
 
+        // Yalnızca karakterde açık olan Res skilleri kullanılır; tekli Res (Godly Rebirth Art vb.) önceliklidir.
         if (learned.Count > 0)
-            return learned[^1];
-
-        if (catalog.Count > 0)
-            return catalog[0];
+            return learned.OrderBy(s => s.IsGroupRes).ThenByDescending(s => s.Id).First();
 
         return null;
     }
@@ -184,6 +217,7 @@ public sealed class AutoResController : IBotModule
     public void Dispose()
     {
         Stop();
+        _game.MyActionResult -= OnActionResult;
         _timer.Dispose();
     }
 }
