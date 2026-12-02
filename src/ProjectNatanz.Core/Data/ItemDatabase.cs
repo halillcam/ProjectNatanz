@@ -1,5 +1,4 @@
 using System.Text;
-using ProjectNatanz.Core.Network.Security;
 
 namespace ProjectNatanz.Core.Data;
 
@@ -9,14 +8,13 @@ namespace ProjectNatanz.Core.Data;
 /// </summary>
 public sealed class ItemDatabase
 {
-    private static readonly byte[] DefaultBaseKey = { 0x03, 0xF8, 0xE4, 0x44, 0x88, 0x99, 0x3F, 0x64, 0xFE, 0x35 };
-
     private readonly Dictionary<uint, ItemInfo> _items = new();
     private readonly Dictionary<uint, CharacterObjInfo> _characters = new();
     private readonly Dictionary<uint, SkillInfo> _resSkills = new();
     private readonly Dictionary<uint, SkillInfo> _skills = new();
     private readonly HashSet<uint> _gmSkillIds = new();
     private readonly HashSet<uint> _creatorBuffSkillIds = new();
+    private readonly Dictionary<ushort, string> _regionNames = new();
 
     public int Count => _items.Count;
     public int CharacterCount => _characters.Count;
@@ -29,6 +27,10 @@ public sealed class ItemDatabase
     public bool TryGetResSkill(uint skillId, out SkillInfo info) => _resSkills.TryGetValue(skillId, out info!);
     public bool TryGetSkill(uint skillId, out SkillInfo info) => _skills.TryGetValue(skillId, out info!);
     public int SkillCount => _skills.Count;
+    public int RegionNameCount => _regionNames.Count;
+
+    /// <summary>Bölge (region) kimliğinden oyun içi bölge adı (textzonename.txt). Zindanlar dahil.</summary>
+    public bool TryGetRegionName(ushort regionId, out string name) => _regionNames.TryGetValue(regionId, out name!);
 
     /// <summary>MOB_CH_MANGYANG_CLON -> Mangyang Clon; ITEM_ETC_HP_POTION_01 -> Hp Potion 01.</summary>
     public static string PrettyCodeName(string codeName)
@@ -90,71 +92,19 @@ public sealed class ItemDatabase
         return 0;
     }
 
-    public static ItemDatabase LoadFromMediaPk2(string mediaPk2Path, string key = "169841")
+    public static ItemDatabase LoadFromMediaPk2(string mediaPk2Path, string key = Pk2Archive.DefaultKey)
     {
         var db = new ItemDatabase();
-        if (!File.Exists(mediaPk2Path))
-            throw new FileNotFoundException("Media.pk2 bulunamadı.", mediaPk2Path);
-
-        using var fs = new FileStream(mediaPk2Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        byte[] header = new byte[256];
-        fs.ReadExactly(header);
-        bool encrypted = header[34] != 0;
-
-        var blowfish = new Blowfish();
-        if (encrypted)
-        {
-            byte[] ascii = Encoding.ASCII.GetBytes(key);
-            byte[] finalKey = new byte[ascii.Length];
-            for (int i = 0; i < ascii.Length; i++)
-                finalKey[i] = (byte)(ascii[i] ^ DefaultBaseKey[i % DefaultBaseKey.Length]);
-            blowfish.Initialize(finalKey);
-        }
-
-        Dictionary<string, (byte Type, long Pos, uint Size)> ReadDir(long blockPos)
-        {
-            var map = new Dictionary<string, (byte, long, uint)>(StringComparer.OrdinalIgnoreCase);
-            byte[] block = new byte[2560];
-            while (blockPos != 0)
-            {
-                fs.Position = blockPos;
-                fs.ReadExactly(block);
-                byte[] plain = encrypted ? blowfish.Decode(block) : block;
-
-                long nextChain = 0;
-                for (int i = 0; i < 20; i++)
-                {
-                    int o = i * 128;
-                    byte type = plain[o];
-                    if (type == 0) continue;
-                    int nameEnd = Array.IndexOf(plain, (byte)0, o + 1, 81);
-                    string name = Encoding.ASCII.GetString(plain, o + 1, nameEnd < 0 ? 81 : nameEnd - (o + 1));
-                    long pos = BitConverter.ToInt64(plain, o + 106);
-                    uint size = BitConverter.ToUInt32(plain, o + 114);
-                    long nc = BitConverter.ToInt64(plain, o + 118);
-                    if (nc != 0) nextChain = nc;
-                    map[name] = (type, pos, size);
-                }
-                blockPos = nextChain;
-            }
-            return map;
-        }
-
-        byte[] ReadEntry(long pos, uint size)
-        {
-            fs.Position = pos;
-            var data = new byte[size];
-            fs.ReadExactly(data);
-            return data;
-        }
-
-        var dir = ReadDir(256);
+        using var pk2 = new Pk2Archive(mediaPk2Path, key);
+        var dir = pk2.ReadRoot();
         foreach (var folder in new[] { "server_dep", "silkroad", "textdata" })
         {
-            if (!dir.TryGetValue(folder, out var sub) || sub.Type != 1)
+            if (!dir.TryGetValue(folder, out var sub) || !sub.IsFolder)
                 throw new InvalidDataException($"Media.pk2 içinde '{folder}' klasörü bulunamadı.");
-            dir = ReadDir(sub.Pos);
+            dir = pk2.ReadDirectory(sub.Pos);
         }
+
+        byte[] ReadEntry(long pos, uint size) => pk2.ReadFile(new Pk2Archive.Entry(2, pos, size));
 
         // Tüm SN_* isim çevirilerini (mob, eşya, skill) önce yükle.
         var nameMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -215,6 +165,12 @@ public sealed class ItemDatabase
             var entry = dir[fileName];
             string text = DecodeText(ReadEntry(entry.Pos, entry.Size));
             ParseCharacterDataText(text, db._characters, nameMap);
+        }
+
+        if (dir.TryGetValue("textzonename.txt", out var zoneEntry) && zoneEntry.Type == 2 &&
+            TryDecodePlainText(ReadEntry(zoneEntry.Pos, zoneEntry.Size), out string zoneText))
+        {
+            ParseZoneNames(zoneText, db._regionNames);
         }
 
         var skillNameMap = nameMap;
@@ -290,6 +246,27 @@ public sealed class ItemDatabase
         s.CopyTo(ms);
         return ms.ToArray();
     }
+
+    /// <summary>
+    /// textzonename.txt (sekmeyle ayrılmış): <c>1, regionId, ..., [9] varsayılan ad, ..., [12] yerel ad</c>.
+    /// Yerel (ör. Türkçe) ad varsa o, yoksa varsayılan ad kullanılır. Zindan kimlikleri negatif yazılır.
+    /// </summary>
+    private static void ParseZoneNames(string text, Dictionary<ushort, string> target)
+    {
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var cols = rawLine.TrimEnd('\r').Split('\t');
+            if (cols.Length < 10 || cols[0] != "1") continue;
+            if (!int.TryParse(cols[1], out int id) || id < short.MinValue || id > ushort.MaxValue) continue;
+
+            string name = cols.Length > 12 && IsZoneName(cols[12]) ? cols[12].Trim() : cols[9].Trim();
+            if (!IsZoneName(name)) continue;
+            target[unchecked((ushort)id)] = name;
+        }
+    }
+
+    private static bool IsZoneName(string value) =>
+        !string.IsNullOrWhiteSpace(value) && value.Trim() is not ("0" or "xxx");
 
     private static bool TryDecodePlainText(byte[] raw, out string text)
     {

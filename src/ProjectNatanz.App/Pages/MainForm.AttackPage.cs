@@ -62,7 +62,7 @@ public sealed partial class MainForm
         var getPos = new NButton(L.T("atk.usePosition"), Glyphs.Location);
         getPos.Click += (_, _) =>
         {
-            var pos = _game.Me.Position;
+            var pos = _game.Me.LivePosition;
             if (!pos.IsValid)
             {
                 AppendLog(L.T("log.atkPosUnknown"));

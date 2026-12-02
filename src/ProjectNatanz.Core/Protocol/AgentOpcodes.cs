@@ -47,4 +47,5 @@ public static class AgentOpcodes
     public const ushort ServerBuffAdd = 0xB0BD;
     public const ushort ServerBuffEnd = 0xB072;
     public const ushort ServerStorageEnd = 0x3048;
+    public const ushort ServerEntitySpeed = 0x30D0;
 }

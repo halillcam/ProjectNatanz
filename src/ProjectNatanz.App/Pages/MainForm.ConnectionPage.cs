@@ -1,4 +1,7 @@
+using System.Net;
+using System.Net.Sockets;
 using ProjectNatanz.App.Ui;
+using ProjectNatanz.Core.Data;
 
 namespace ProjectNatanz.App;
 
@@ -12,6 +15,7 @@ public sealed partial class MainForm
     private readonly NTextBox _portProxyListen = new("", "127.0.0.1", mono: true);
     private readonly NButton _startButton = new(L.T("conn.login"), Glyphs.Launch, ButtonKind.Primary);
     private readonly NPill _status = new("-", Theme.OnSurfaceVariant, Glyphs.Wifi);
+    private NStepper? _gatewayPortBox;
 
     private Control BuildConnectionPage()
     {
@@ -29,6 +33,7 @@ public sealed partial class MainForm
                 _clientPath.Text = dlg.FileName;
                 l.ClientPath = dlg.FileName;
                 AutoSaveSettings();
+                AutoFillGatewayFromClient(dlg.FileName);
                 Task.Run(() => EnsureItemDatabaseLoaded(dlg.FileName));
             }
         };
@@ -51,7 +56,8 @@ public sealed partial class MainForm
         var gwCard = new NCard(L.T("conn.gatewayCard"));
         var gwRow = new NRow { EqualHeight = false, Spacing = Theme.Px(12) };
         gwRow.Controls.Add(Field(L.T("conn.gatewayIp"), _gatewayHost).Weight(1.3f, 150));
-        gwRow.Controls.Add(Field(L.T("conn.port"), Number(() => l.GatewayPort, 1, 65535, v => l.GatewayPort = v), stretch: false).Weight(0.8f, 120));
+        _gatewayPortBox = Number(() => l.GatewayPort, 1, 65535, v => l.GatewayPort = v);
+        gwRow.Controls.Add(Field(L.T("conn.port"), _gatewayPortBox, stretch: false).Weight(0.8f, 120));
         gwCard.Add(gwRow);
         gwCard.Add(Field(L.T("conn.domain"), _gatewayDomain));
         gwCard.Add(Check(L.T("conn.hostsRedirect"), () => l.UseHostsRedirect, v => l.UseHostsRedirect = v).NoStretch());
@@ -74,5 +80,67 @@ public sealed partial class MainForm
         page.Controls.Add(CardRow(gwCard.Weight(1.2f, 320), optCard.Weight(1f, 300)));
         page.Controls.Add(startCard);
         return page;
+    }
+
+    /// <summary>
+    /// Seçilen client'ın Media.pk2 dosyasındaki DIVISIONINFO.TXT / GATEPORT.TXT'den gateway alan adını,
+    /// IP'sini (DNS ile) ve portunu okuyup Bağlantı alanlarına yazar.
+    /// </summary>
+    private void AutoFillGatewayFromClient(string clientPath)
+    {
+        Task.Run(() =>
+        {
+            ClientGatewayInfo info;
+            try
+            {
+                info = ClientGatewayInfo.ReadFromClient(clientPath);
+            }
+            catch (Exception ex)
+            {
+                AppendLog(L.F("log.gwReadFailed", ex.Message));
+                return;
+            }
+
+            string? host = info.PrimaryHost;
+            if (host == null)
+            {
+                AppendLog(L.F("log.gwReadFailed", "DIVISIONINFO.TXT"));
+                return;
+            }
+
+            bool hostIsIp = IPAddress.TryParse(host, out _);
+            string? ip = hostIsIp ? host : ResolveGatewayIp(host);
+            if (ip == null)
+                AppendLog(L.F("log.gwDnsFailed", host));
+            AppendLog(L.F("log.gwFilled", host, ip ?? "-", info.Port > 0 ? info.Port.ToString() : "-"));
+            RunOnUi(() => ApplyGatewayInfo(hostIsIp ? null : host, ip, info.Port));
+        });
+    }
+
+    /// <summary>
+    /// Alan adının gerçek IPv4 adresi. Botun hosts yönlendirmesi açıksa sistem çözümlemesi yerel dinleme IP'sini
+    /// döndürebilir; bu yüzden loopback ve portproxy dinleme adresi elenir.
+    /// </summary>
+    private string? ResolveGatewayIp(string domain)
+    {
+        try
+        {
+            string listenIp = _settings.Login.PortProxyListenAddress.Trim();
+            return Dns.GetHostAddresses(domain)
+                .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a))
+                .Select(a => a.ToString())
+                .FirstOrDefault(a => a != listenIp);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void ApplyGatewayInfo(string? domain, string? ip, int port)
+    {
+        if (domain != null) _gatewayDomain.Text = domain;
+        if (ip != null) _gatewayHost.Text = ip;
+        if (port > 0 && _gatewayPortBox != null) _gatewayPortBox.Value = port;
     }
 }

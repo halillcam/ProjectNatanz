@@ -15,13 +15,16 @@ public sealed partial class MainForm
             (new(Glyphs.Attack, L.T("nav.attack")), BuildAttackPage()),
             (new(Glyphs.Pickup, L.T("nav.pickup")), BuildPickupPage()),
             (new(Glyphs.Party, L.T("nav.party")), BuildPartyPage()),
+#if !NO_TARGET_SUPPORT
             (new(Glyphs.Target, L.T("nav.target")), BuildTargetSupportPage()),
+#endif
             (new(Glyphs.Chat, L.T("nav.chat")), BuildChatPage()),
             (new(Glyphs.Alert, L.T("nav.sounds")), BuildSoundPage()),
             (new(Glyphs.Extra, L.T("nav.extra")), BuildExtraPage()),
             (new(Glyphs.Settings, L.T("nav.settings")), BuildSettingsPage()),
         };
 
+        _chatPageIndex = pages.FindIndex(p => p.Nav.Glyph == Glyphs.Chat);
         foreach (var (nav, page) in pages)
         {
             var host = new NScrollHost { BackColor = Theme.Background, Padding = Padding.Empty };
@@ -75,7 +78,7 @@ public sealed partial class MainForm
             _pages[i].Visible = i == index;
         _pageHost.ResumeLayout(true);
         _pages[index].PerformLayout();
-        if (index == ChatPageIndex) _chatList.Invalidate();
+        if (index == _chatPageIndex) _chatList.Invalidate();
     }
 
     private Control BuildBottomDock()

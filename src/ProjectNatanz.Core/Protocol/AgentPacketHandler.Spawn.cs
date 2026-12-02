@@ -159,7 +159,8 @@ public sealed partial class AgentPacketHandler
         var pos = new Position(xSector, ySector, x, y, z);
         if (uid == _game.Me.UniqueId)
         {
-            _game.Me.Position = pos;
+            var from = TryReadMoveSource(packet) ?? _game.Me.LivePosition;
+            _game.Me.BeginMove(from, pos);
             return;
         }
 
@@ -168,5 +169,22 @@ public sealed partial class AgentPacketHandler
             if (_game.Entities.TryGetValue(uid, out var entity))
                 entity.Position = pos;
         }
+    }
+
+    /// <summary>
+    /// 0xB021 kaynak bloğu: hasSource(1) [region(2), x*10(2), z(4 float), y*10(2)].
+    /// Hareketin başladığı gerçek konum; yalnızca açık alanda ve makul aralıktaysa kullanılır.
+    /// </summary>
+    private static Position? TryReadMoveSource(Packet packet)
+    {
+        if (packet.Remaining < 11 || packet.ReadByte() != 1) return null;
+        byte xSector = packet.ReadByte();
+        byte ySector = packet.ReadByte();
+        float x = packet.ReadShort() / 10f;
+        float z = packet.ReadFloat();
+        float y = packet.ReadShort() / 10f;
+        var source = new Position(xSector, ySector, x, y, z);
+        if (!source.IsValid || source.IsDungeon || x < 0 || x > 1920 || y < 0 || y > 1920) return null;
+        return source;
     }
 }

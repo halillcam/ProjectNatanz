@@ -178,4 +178,15 @@ public sealed partial class AgentPacketHandler
         }
         _game.RaiseCharacterChanged();
     }
+
+    /// <summary>0x30D0: Varlık hız güncellemesi (uid, yürüme hızı, koşu hızı). Kendi karakterimiz için canlı pozisyon tahmininde kullanılır.</summary>
+    private void HandleEntitySpeed(Packet packet)
+    {
+        if (packet.Remaining < 12) return;
+        uint uid = packet.ReadUInt();
+        packet.ReadFloat(); // yürüme hızı
+        float runSpeed = packet.ReadFloat();
+        if (uid == _game.Me.UniqueId && runSpeed is > 1f and < 1000f)
+            _game.Me.RunSpeed = runSpeed;
+    }
 }

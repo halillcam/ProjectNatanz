@@ -1,4 +1,3 @@
-using System.Reflection;
 using ProjectNatanz.App.Ui;
 using ProjectNatanz.Core.Config;
 using ProjectNatanz.Core.Data;
@@ -28,7 +27,9 @@ public sealed partial class MainForm : Form
     private readonly GmRadarController _gmRadar;
     private readonly PartyCommandController _partyCommand;
     private readonly AutoResController _autoRes;
+#if !NO_TARGET_SUPPORT
     private readonly TargetSupportController _targetSupport;
+#endif
     private readonly AttackController _attack;
     private readonly PickupController _pickup;
     private readonly TownLoopController _townLoop;
@@ -87,7 +88,7 @@ public sealed partial class MainForm : Form
             RightToLeftLayout = true;
         }
 
-        _appIcon = LoadAppIcon();
+        _appIcon = AppIcon.CreateWindowIcon();
         if (_appIcon != null)
             Icon = _appIcon;
 
@@ -96,8 +97,10 @@ public sealed partial class MainForm : Form
         _protection = new ProtectionController(_game, _settings.Protection, () => _proxy, _soundPlayer, AppendLog);
         _partyCommand = new PartyCommandController(_game, _settings.PartyCommand, () => _proxy, AppendLog);
         _autoRes = new AutoResController(_game, _settings.PartyCommand, () => _proxy, AppendLog);
+#if !NO_TARGET_SUPPORT
         _targetSupport = new TargetSupportController(_game, _settings.TargetSupport, () => _proxy, AppendLog);
         _targetSupport.StatusChanged += s => RunOnUi(() => RefreshTargetSupportStatus(s));
+#endif
         _attack = new AttackController(_game, _settings.Attack, () => _proxy, AppendLog);
         _pickup = new PickupController(_game, _settings.Pickup, () => _proxy, AppendLog);
         _townLoop = new TownLoopController(_game, _settings.Pickup, () => _proxy, AppendLog);
@@ -112,7 +115,9 @@ public sealed partial class MainForm : Form
             _settings.GmRadar,
             _settings.Protection,
             _soundPlayer,
+#if !NO_TARGET_SUPPORT
             onAutoStopTargetSupport: StopTargetSupportFromGmRadar,
+#endif
             log: AppendLog);
 
         _engine.Log += AppendLog;
@@ -122,7 +127,9 @@ public sealed partial class MainForm : Form
         _engine.RegisterModule(_alerts);
         _engine.RegisterModule(_partyCommand);
         _engine.RegisterModule(_autoRes);
+#if !NO_TARGET_SUPPORT
         _engine.RegisterModule(_targetSupport);
+#endif
         _engine.RegisterModule(_attack);
         _engine.RegisterModule(_pickup);
         _engine.RegisterModule(_townLoop);
@@ -173,6 +180,7 @@ public sealed partial class MainForm : Form
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
             _appIcon?.Dispose();
+            _trayIconImage?.Dispose();
             _engine.Dispose();
             _soundPlayer.Dispose();
             _portMonitor?.Dispose();
@@ -185,10 +193,14 @@ public sealed partial class MainForm : Form
         RefreshGmWatchList();
         RefreshCommandersList();
         RefreshResSkillsCombo();
+#if !NO_TARGET_SUPPORT
         RefreshTargetMasters();
+#endif
         RefreshSkillLists();
         RefreshPotCombos();
+#if !NO_TARGET_SUPPORT
         RefreshTargetSupportStatus(_targetSupport.CurrentStatus);
+#endif
         RefreshBotControls(_engine.IsRunning);
         SetConnectionStatus(_connectionText, Theme.OnSurfaceVariant);
         RefreshCharacter();
@@ -229,32 +241,6 @@ public sealed partial class MainForm : Form
         if (_isBotHidden && value)
             value = false;
         base.SetVisibleCore(value);
-    }
-
-    private static Icon? LoadAppIcon()
-    {
-        try
-        {
-            var asm = Assembly.GetExecutingAssembly();
-            string? resName = asm.GetManifestResourceNames()
-                .FirstOrDefault(n => n.EndsWith("app.ico", StringComparison.OrdinalIgnoreCase));
-            if (resName != null)
-            {
-                using var stream = asm.GetManifestResourceStream(resName);
-                if (stream != null)
-                    return new Icon(stream);
-            }
-        }
-        catch { }
-
-        try
-        {
-            return Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        }
-        catch
-        {
-            return null;
-        }
     }
 
     private void RunOnUi(Action action)

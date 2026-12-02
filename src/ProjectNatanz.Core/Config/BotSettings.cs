@@ -15,17 +15,33 @@ public sealed class BotSettings
     public AlertSettings Alerts { get; set; } = new();
     public ExtraSettings Extra { get; set; } = new();
 
+    /// <summary>
+    /// Ayar şeması sürümü. Eski dosyalarda yoktur (0); <see cref="Load"/> tek seferlik geçişleri uygular.
+    /// 1: "İsteğe bağlı port izleme" varsayılanı kapalıya alındı.
+    /// </summary>
+    public int SettingsVersion { get; set; }
+
+    public const int CurrentSettingsVersion = 1;
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private static readonly object IoLock = new();
 
     public static BotSettings Load(string path)
     {
         if (!File.Exists(path))
-            return new BotSettings();
+            return new BotSettings { SettingsVersion = CurrentSettingsVersion };
         var loaded = JsonSerializer.Deserialize<BotSettings>(File.ReadAllText(path), JsonOptions) ?? new BotSettings();
         loaded.Login.LogPackets = false;
         loaded.PartyCommand.EnsureMigrated();
+        loaded.MigrateSchema();
         return loaded;
+    }
+
+    private void MigrateSchema()
+    {
+        if (SettingsVersion < 1)
+            Login.MonitorClientPorts = false;
+        SettingsVersion = CurrentSettingsVersion;
     }
 
     public void Save(string path)

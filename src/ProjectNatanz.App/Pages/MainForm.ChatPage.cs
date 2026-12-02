@@ -6,7 +6,7 @@ namespace ProjectNatanz.App;
 /// <summary>7. Sohbet sayfası.</summary>
 public sealed partial class MainForm
 {
-    private const int ChatPageIndex = 7;
+    private int _chatPageIndex = -1;
     private const int MaxChatEntries = 3000;
 
     private enum ChatFilter { General, Pm, Party, Global, Guild, Union }

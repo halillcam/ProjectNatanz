@@ -22,4 +22,13 @@
     <EmbeddedResource Include="app.ico" />
   </ItemGroup>
 
+  <!-- Sürüm: varsayılan tam sürüm. "-p:Edition=NoTargetSupport" Target Support'suz sürümü derler. -->
+  <PropertyGroup Condition="'$(Edition)' == 'NoTargetSupport'">
+    <DefineConstants>$(DefineConstants);NO_TARGET_SUPPORT</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(Edition)' == 'NoTargetSupport'">
+    <Compile Remove="Pages\MainForm.TargetSupportPage.cs" />
+  </ItemGroup>
+
 </Project>

@@ -26,7 +26,7 @@ internal sealed class NBrandBlock : Control
     {
         var g = e.Graphics;
         int s = Theme.Px(56);
-        BrandMark.Paint(g, Theme.Mirror(new Rectangle(0, (Height - s) / 2, s, s), Width));
+        AppIcon.Paint(g, Theme.Mirror(new Rectangle(0, (Height - s) / 2, s, s), Width));
         int x = s + Theme.Px(16);
         var nameSize = Theme.Measure(_name, Theme.PageTitle);
         Theme.TextLeft(g, _name, Theme.PageTitle, Theme.Mirror(new Rectangle(x, Theme.Px(4), nameSize.Width + Theme.Px(4), nameSize.Height), Width), Theme.OnSurface);

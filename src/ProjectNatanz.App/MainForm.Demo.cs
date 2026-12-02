@@ -19,8 +19,24 @@ public sealed partial class MainForm
             t.Stop();
             t.Dispose();
             FillDemo();
+            StartDemoMovement();
+            if (Environment.GetCommandLineArgs().Contains("--demo-gateway"))
+                AutoFillGatewayFromClient(_clientPath.Text.Trim());
         };
         t.Start();
+    }
+
+    /// <summary>Örnek karakteri Jangan'da yürütür: Panel'deki pozisyon/bölge kutusunun canlı yenilendiğini görmek için.</summary>
+    private void StartDemoMovement()
+    {
+        float x = 600;
+        var move = new System.Windows.Forms.Timer { Interval = 400 };
+        move.Tick += (_, _) =>
+        {
+            x = x >= 1800 ? 600 : x + 25;
+            _game.Me.Position = new Position(168, 97, x, 900, 0);
+        };
+        move.Start();
     }
 
     private void FillDemo()
@@ -63,8 +79,10 @@ public sealed partial class MainForm
         _nearbyMobHeader.Text = L.F("atk.nearbyMobs", 25);
         var players = new object[] { "Exploits", "M3D3", "Nightfall", "AhmetBey", "Kiraz" };
         _nearbyPlayersList.SetItems(players);
+#if !NO_TARGET_SUPPORT
         _targetNearbyList.SetItems(players);
         _partyList.SetItems(new object[] { "Exploits", "M3D3" });
+#endif
         _partyCmdList.SetItems(new object[] { "Exploits", "M3D3" });
 
         var chats = new (ChatChannel Ch, string From, string Text)[]

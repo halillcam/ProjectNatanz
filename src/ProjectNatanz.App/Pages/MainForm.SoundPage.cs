@@ -27,7 +27,9 @@ public sealed partial class MainForm
 
         var gmCard = new NCard(L.T("snd.gmCard"), L.T("snd.gmCardSub"));
         gmCard.Header.Controls.Add(Check(L.T("snd.on"), () => g.Enabled, v => g.Enabled = v));
+#if !NO_TARGET_SUPPORT
         gmCard.Add(Check(L.T("snd.gmStopTs"), () => g.StopTargetSupportOnGm, v => g.StopTargetSupportOnGm = v).NoStretch());
+#endif
         gmCard.Add(SoundRow(() => g.AlarmSoundPath, v => g.AlarmSoundPath = v,
             () => g.AlarmVolumePercent, v => g.AlarmVolumePercent = v, L.T("snd.nameGm")));
 

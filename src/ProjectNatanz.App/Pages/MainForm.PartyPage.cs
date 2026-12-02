@@ -171,10 +171,14 @@ public sealed partial class MainForm
         var players = _game.GetPlayersSnapshot();
         string headerText = L.F("party.nearby", players.Count);
         _partyNearbyHeader.Text = headerText;
+#if !NO_TARGET_SUPPORT
         _targetNearbyHeader.Text = headerText;
+#endif
         var names = players.Select(p => (object)p.Name).ToList();
         _nearbyPlayersList.SetItems(names);
+#if !NO_TARGET_SUPPORT
         _targetNearbyList.SetItems(names);
+#endif
     }
 
     private void RefreshCommandersList()
@@ -186,7 +190,9 @@ public sealed partial class MainForm
     private void RefreshParty()
     {
         var members = _game.GetPartySnapshot().Select(m => (object)m.Name).ToList();
+#if !NO_TARGET_SUPPORT
         _partyList.SetItems(members);
+#endif
         _partyCmdList.SetItems(members);
     }
 }

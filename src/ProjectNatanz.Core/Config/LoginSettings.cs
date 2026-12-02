@@ -25,7 +25,7 @@ public sealed class LoginSettings
     /// <summary>Başlatırken Windows hosts dosyasına geçici 127.0.0.1 kaydı eklensin mi.</summary>
     public bool UseHostsRedirect { get; set; } = true;
     /// <summary>Client'ın bağlandığı hedef portları pktmon SYN + GetExtendedTcpTable ile logla.</summary>
-    public bool MonitorClientPorts { get; set; } = true;
+    public bool MonitorClientPorts { get; set; }
     /// <summary>Oyundan "Çıkış" sonrası takılı kalan (beyaz ekran) sro_client.exe sürecini otomatik kapat.</summary>
     public bool AutoCloseClientOnExit { get; set; } = true;
 }

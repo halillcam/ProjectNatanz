@@ -70,3 +70,17 @@ iexpress /N /Q dist\setup\ProjectNatanz_Update.sed
 `dist\ProjectNatanz_Setup.exe` sıfır kurulum yapar (`%LOCALAPPDATA%\ProjectNatanz`).
 `dist\ProjectNatanz_Update.exe` mevcut kurulumu (eski CapCut Video Capture / NetBot kurulumları dahil) bulur, yalnızca exe'yi değiştirir ve kısayolu yeniler;
 `settings.json` ve `profiles\` klasörüne dokunmaz.
+
+### Target Support'suz sürüm (TS'siz)
+
+`-p:Edition=NoTargetSupport` ile derlenir (`NO_TARGET_SUPPORT` sabiti): Target Support sayfası, modülü ve kısayol kancası
+hiç oluşturulmaz, GM radarındaki "Target Support'u durdur" seçeneği gizlenir. Hakkında'daki sürüm metni iki sürümde de aynıdır (`v2.2`).
+Ayar dosyası aynıdır (TargetSupport bölümü dosyada kalır, kullanılmaz). Varsayılan derleme tam sürümdür.
+
+```powershell
+dotnet publish src/ProjectNatanz.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Edition=NoTargetSupport -o dist/publish_nots
+iexpress /N /Q dist\setup\ProjectNatanz_NoTS_Setup.sed
+iexpress /N /Q dist\setup\ProjectNatanz_NoTS_Update.sed
+```
+
+TS'siz paketler aynı `install.cmd` / `update.cmd` betiklerini kullanır, yani aynı kurulum klasörüne (`%LOCALAPPDATA%\ProjectNatanz`) kurulur.

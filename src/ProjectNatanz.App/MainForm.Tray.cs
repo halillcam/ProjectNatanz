@@ -10,6 +10,7 @@ public sealed partial class MainForm
     private readonly ToolStripMenuItem _trayToggleBot = new(L.T("tray.hideBot"));
     private readonly ToolStripMenuItem _trayToggleClient = new(L.T("tray.hideClient"));
     private bool _isBotHidden;
+    private Icon? _trayIconImage;
 
     private NotifyIcon BuildTrayIcon()
     {
@@ -29,9 +30,10 @@ public sealed partial class MainForm
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(exitItem);
 
+        _trayIconImage = AppIcon.CreateIcon(SystemInformation.SmallIconSize);
         var tray = new NotifyIcon
         {
-            Icon = _appIcon ?? Icon ?? SystemIcons.Application,
+            Icon = _trayIconImage ?? _appIcon ?? Icon ?? SystemIcons.Application,
             Text = AppTitle,
             ContextMenuStrip = menu,
             Visible = true,

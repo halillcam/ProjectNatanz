@@ -50,3 +50,5 @@ Launch / Platform: işletim sistemi ile konuşan altyapı (hosts, portproxy, pkt
 - Yeni bot özelliği → `Modules/` altında `IBotModule` uygulayan sınıf, `MainForm` kurucusunda `_engine.RegisterModule`.
 - Ayar sınıflarında özellik adları değiştirilmez (mevcut `settings.json` / profiller yüklenmeye devam etmeli).
 - Ortak derleme ayarları `Directory.Build.props` içindedir (Nullable, ImplicitUsings, TreatWarningsAsErrors); SDK `global.json` ile sabitlenir.
+- Sürüm anahtarı: `-p:Edition=NoTargetSupport` → `NO_TARGET_SUPPORT`; `Pages/MainForm.TargetSupportPage.cs` derlemeden çıkarılır, ilgili satırlar `#if !NO_TARGET_SUPPORT` içindedir.
+- Logo: `Ui/AppIcon.cs` gömülü `app.ico` karelerinden çizer (sidebar, Hakkında, form, tepsi, diyaloglar).

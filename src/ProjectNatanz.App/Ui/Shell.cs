@@ -1,33 +1,6 @@
-using System.Drawing.Drawing2D;
-
 namespace ProjectNatanz.App.Ui;
 
 internal sealed record NavEntry(string Glyph, string Title);
-
-/// <summary>"PN" monogram logosu (Project Natanz).</summary>
-internal static class BrandMark
-{
-    public static void Paint(Graphics g, Rectangle r)
-    {
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        float s = r.Width / 28f;
-        PointF P(float x, float y) => new(r.X + x * s, r.Y + y * s);
-        using (var path = Theme.RoundRect(new RectangleF(r.X + 2 * s, r.Y + 2 * s, 24 * s, 24 * s), 6 * s))
-        {
-            using var fill = new SolidBrush(Color.FromArgb(40, Theme.PrimaryContainer));
-            using var stroke = new Pen(Theme.Primary, 1.5f * s);
-            g.FillPath(fill, path);
-            g.DrawPath(stroke, path);
-        }
-        using var pen = new Pen(Theme.Primary, 2.2f * s) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-        // N: sol gövde, çapraz, sağ gövde
-        g.DrawLines(pen, new[] { P(9, 19.5f), P(9, 8.5f), P(19, 19.5f), P(19, 8.5f) });
-        // P: sol gövdeyi paylaşan kase
-        using var bowl = new GraphicsPath();
-        bowl.AddBezier(P(9, 8.5f), P(16.5f, 8f), P(16.5f, 14.5f), P(9, 14f));
-        g.DrawPath(pen, bowl);
-    }
-}
 
 /// <summary>
 /// Daraltılabilir sol menü: marka başlığı, ikonlu gezinme öğeleri, altta dil seçici ve sürüm.
@@ -191,7 +164,7 @@ internal sealed class NSidebar : NPanel
         var logoRect = _collapsed
             ? new Rectangle((Width - logo) / 2, (HeaderH - logo) / 2, logo, logo)
             : Theme.Mirror(new Rectangle(Theme.Px(14), (HeaderH - logo) / 2, logo, logo), Width);
-        BrandMark.Paint(g, logoRect);
+        AppIcon.Paint(g, logoRect);
         if (!_collapsed)
         {
             var tr = Theme.Mirror(new Rectangle(Theme.Px(48), 0, Width - Theme.Px(48) - Theme.Px(44), HeaderH), Width);
@@ -420,6 +393,8 @@ internal sealed class NMenuRenderer : ToolStripProfessionalRenderer
 /// <summary>Tema renklerinde onay / bilgi penceresi (MessageBox yerine).</summary>
 internal sealed class NDialog : Form
 {
+    private static readonly Lazy<Icon?> DialogIcon = new(AppIcon.CreateWindowIcon);
+
     private NDialog(string title, string message, string okText, string? cancelText, ButtonKind okKind)
     {
         Text = title;
@@ -430,6 +405,7 @@ internal sealed class NDialog : Form
         BackColor = Theme.Surface;
         Font = Theme.Body;
         ClientSize = new Size(Theme.Px(380), Theme.Px(150));
+        Icon = DialogIcon.Value;
 
         var msg = new NLabel(message, Theme.Body) { Wrap = true };
         var ok = new NButton(okText, null, okKind);

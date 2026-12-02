@@ -178,6 +178,10 @@ public sealed partial class AgentPacketHandler
             case ServerBuffEnd:
                 HandleBuffEnd(packet);
                 break;
+
+            case ServerEntitySpeed:
+                HandleEntitySpeed(packet);
+                break;
         }
 
         return packet;

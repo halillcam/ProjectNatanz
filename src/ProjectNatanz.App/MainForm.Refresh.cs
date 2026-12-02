@@ -77,12 +77,14 @@ public sealed partial class MainForm
 
     private void RefreshStatsDynamic()
     {
-        var pos = _game.Me.Position;
+        var pos = _game.Me.LivePosition;
         if (pos.IsValid)
         {
             var w = pos.ToWorld();
             _tilePos.Value = $"{w.X:0}, {w.Y:0}";
-            _tilePos.Sub = L.F("dash.region", pos.XSector, pos.YSector);
+            _tilePos.Sub = _itemDb != null && _itemDb.TryGetRegionName(pos.RegionId, out string regionName)
+                ? L.F("dash.regionNamed", regionName, pos.XSector, pos.YSector)
+                : L.F("dash.region", pos.XSector, pos.YSector);
         }
         else
         {

@@ -35,15 +35,21 @@ public sealed partial class MainForm
             foreach (var sync in _syncUiFromSettings)
                 sync();
 
+#if !NO_TARGET_SUPPORT
             RefreshHotkeyUi();
+#endif
             RefreshGmWatchList();
             RefreshCommandersList();
             RefreshResSkillsCombo();
+#if !NO_TARGET_SUPPORT
             RefreshTargetMasters();
+#endif
             RefreshSkillLists();
             RefreshPotCombos();
             SyncAreaUi();
+#if !NO_TARGET_SUPPORT
             _targetSupport.NotifyHotkeyConfigChanged();
+#endif
         }
         finally
         {
