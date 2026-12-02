@@ -40,6 +40,7 @@ public sealed partial class MainForm
 #endif
             RefreshGmWatchList();
             RefreshCommandersList();
+            RefreshResTargetList();
             RefreshResSkillsCombo();
 #if !NO_TARGET_SUPPORT
             RefreshTargetMasters();

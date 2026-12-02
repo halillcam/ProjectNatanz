@@ -26,6 +26,8 @@ public sealed class AutoResController : IBotModule
     private long _lastCastMs;
     private long _lastMoveMs;
     private volatile bool _awaitingResult;
+    /// <summary>Res listesinde olmadığı için atlandığı loglanan ölü üyeler (her ölüm için tek log).</summary>
+    private HashSet<uint> _skipLogged = new();
 
     public string Name => "Otomatik Res";
     /// <summary>Parti & CMD bölümünün parçası: Botu Başlat/Durdur'dan bağımsız, oyuna bağlıyken hep çalışır.</summary>
@@ -195,6 +197,8 @@ public sealed class AutoResController : IBotModule
 
         int maxRange = Math.Max(5, _settings.ResRangeMeters);
         var me = _game.Me;
+        Entity? found = null;
+        var skipped = new List<Entity>();
 
         lock (_game.EntitiesLock)
         {
@@ -208,11 +212,31 @@ public sealed class AutoResController : IBotModule
                     me.Position.DistanceTo(ent.Position) > maxRange)
                     continue;
 
-                return ent;
+                if (!ResTargetFilter.IsAssigned(ent.Name, _settings))
+                {
+                    skipped.Add(ent);
+                    continue;
+                }
+
+                found ??= ent; // atlananları da toplamak için döngü sürer
             }
         }
 
-        return null;
+        LogSkippedOncePerDeath(skipped);
+        return found;
+    }
+
+    /// <summary>Listede olmayan ölü üyeyi her ölüm için yalnızca bir kez loglar (dirilince / menzilden çıkınca sıfırlanır).</summary>
+    private void LogSkippedOncePerDeath(List<Entity> skipped)
+    {
+        var current = new HashSet<uint>();
+        foreach (var ent in skipped)
+        {
+            current.Add(ent.UniqueId);
+            if (!_skipLogged.Contains(ent.UniqueId))
+                _log?.Invoke($"[Otomatik Res] {ent.Name} res listende olmadığı için reslenmiyor (başka res'çiye bırakıldı).");
+        }
+        _skipLogged = current;
     }
 
     public void Dispose()

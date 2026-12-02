@@ -192,6 +192,7 @@ public sealed partial class MainForm : Form
 
         RefreshGmWatchList();
         RefreshCommandersList();
+        RefreshResTargetList();
         RefreshResSkillsCombo();
 #if !NO_TARGET_SUPPORT
         RefreshTargetMasters();

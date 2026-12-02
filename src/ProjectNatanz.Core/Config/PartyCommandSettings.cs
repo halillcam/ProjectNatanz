@@ -20,6 +20,11 @@ public sealed class PartyCommandSettings
     public uint SelectedResSkillId { get; set; } = 0;
     /// <summary>Otomatik Res menzili (metre).</summary>
     public int ResRangeMeters { get; set; } = 30;
+    /// <summary>
+    /// Bu botun reslemekten sorumlu olduğu parti üyeleri (karakter adı). Boş = tüm parti üyeleri.
+    /// Partide olmayan adlar da korunur (yeniden giriş / parti yenileme sonrası atama kaybolmaz).
+    /// </summary>
+    public List<string> ResTargets { get; set; } = new();
 
     public void EnsureMigrated()
     {

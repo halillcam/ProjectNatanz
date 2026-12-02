@@ -1,5 +1,6 @@
 using ProjectNatanz.App.Ui;
 using ProjectNatanz.Core.Data;
+using ProjectNatanz.Core.Modules;
 
 namespace ProjectNatanz.App;
 
@@ -12,6 +13,7 @@ public sealed partial class MainForm
     private readonly NListView _commandersList = new() { VisibleRows = 8, RowHeight = Theme.Px(28), EmptyText = L.T("party.noCommanders") };
     private readonly NTextBox _commanderInput = new("", L.T("party.nickInput"));
     private readonly NComboBox _resSkillCombo = new(380);
+    private readonly NListView _resTargetList = new() { VisibleRows = 6, RowHeight = Theme.Px(28), EmptyText = L.T("party.resTargetsEmpty") };
 
     private Control BuildPartyPage()
     {
@@ -85,10 +87,100 @@ public sealed partial class MainForm
         resRow.Controls.Add(Field(L.T("party.resRange"), Number(() => c.ResRangeMeters, 5, 80, v => c.ResRangeMeters = v, "m"), false).Weight(1, 130));
         resCard.Add(resRow);
         resCard.Add(Hint(L.T("party.resHint")));
+        resCard.Add(BuildResTargetColumn());
 
         page.Controls.Add(cmdCard);
         page.Controls.Add(resCard);
         return page;
+    }
+
+    // ---- Otomatik Res üye ataması (birden fazla res'çi aynı ölüyü kaldırmasın) ----
+
+    private sealed record ResTargetChoice(string Name, bool InParty)
+    {
+        public override string ToString() => Name;
+    }
+
+    private Control BuildResTargetColumn()
+    {
+        _resTargetList.DrawRow = DrawResTargetRow;
+        _resTargetList.ItemActivated += (_, _) => ToggleSelectedResTarget();
+        _resTargetList.KeyDown += (_, e) => { if (e.KeyCode == Keys.Delete) RemoveSelectedResTarget(); };
+
+        var add = new NButton(L.T("party.resAdd"), Glyphs.CheckCircle) { Compact = true };
+        add.Click += (_, _) => AddSelectedResTarget();
+        var remove = new NButton(L.T("party.resRemove"), null, ButtonKind.DangerOutline) { Compact = true };
+        remove.Click += (_, _) => RemoveSelectedResTarget();
+
+        var column = ListColumn(SectionLabel(L.T("party.resTargets")), _resTargetList, add, remove);
+        column.Controls.Add(Hint(L.T("party.resTargetsHint")));
+        return column;
+    }
+
+    private string? SelectedResTargetName() => (_resTargetList.SelectedItem as ResTargetChoice)?.Name;
+
+    private void ToggleSelectedResTarget()
+    {
+        if (ResTargetFilter.IsListed(SelectedResTargetName(), _settings.PartyCommand))
+            RemoveSelectedResTarget();
+        else
+            AddSelectedResTarget();
+    }
+
+    private void AddSelectedResTarget()
+    {
+        string? name = SelectedResTargetName();
+        if (!ResTargetFilter.Add(name, _settings.PartyCommand)) return;
+        AppendLog(L.F("log.resTargetAdded", name!));
+        RefreshResTargetList();
+        AutoSaveSettings();
+    }
+
+    private void RemoveSelectedResTarget()
+    {
+        string? name = SelectedResTargetName();
+        if (!ResTargetFilter.Remove(name, _settings.PartyCommand)) return;
+        AppendLog(L.F("log.resTargetRemoved", name!));
+        RefreshResTargetList();
+        AutoSaveSettings();
+    }
+
+    private void RefreshResTargetList() =>
+        RefreshResTargetList(_game.GetPartySnapshot().Select(m => m.Name));
+
+    /// <summary>Partideki üyeler (kendimiz hariç) + listede olup partide olmayanlar (gri, "partide değil").</summary>
+    private void RefreshResTargetList(IEnumerable<string> partyNames)
+    {
+        string myName = _game.Me.Name;
+        var inParty = partyNames
+            .Where(n => !string.IsNullOrWhiteSpace(n) && !n.Equals(myName, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var items = inParty.Select(n => (object)new ResTargetChoice(n, true)).ToList();
+        items.AddRange(_settings.PartyCommand.ResTargets
+            .Where(t => !inParty.Contains(t, StringComparer.OrdinalIgnoreCase))
+            .Select(t => (object)new ResTargetChoice(t, false)));
+        _resTargetList.SetItems(items);
+    }
+
+    private void DrawResTargetRow(Graphics g, object item, Rectangle row, RowState state)
+    {
+        var choice = (ResTargetChoice)item;
+        bool listed = ResTargetFilter.IsListed(choice.Name, _settings.PartyCommand);
+        int w = _resTargetList.Width;
+        int x = row.X + Theme.Px(10);
+        Theme.Glyph(g, listed ? Glyphs.CheckCircle : Glyphs.Person, Theme.Mirror(new Rectangle(x, row.Y, Theme.Px(18), row.Height), w),
+            listed ? Theme.Success : Theme.Outline, Theme.IconSmall);
+        x += Theme.Px(26);
+
+        Color fg = !choice.InParty ? Theme.Outline : listed ? Theme.OnSuccessContainer : Theme.OnSurface;
+        var font = listed ? Theme.LabelStrong : Theme.Body;
+        string tag = choice.InParty ? "" : L.T("party.notInParty");
+        int tagW = tag.Length > 0 ? Theme.Measure(tag, Theme.SmallStrong).Width + Theme.Px(12) : 0;
+        Theme.TextLeft(g, choice.Name, font, Theme.Mirror(new Rectangle(x, row.Y, row.Right - x - tagW - Theme.Px(6), row.Height), w), fg);
+        if (tagW > 0)
+            Theme.Text(g, tag, Theme.SmallStrong, Theme.Mirror(new Rectangle(row.Right - tagW - Theme.Px(6), row.Y, tagW, row.Height), w), Theme.Outline,
+                (Theme.Rtl ? TextFormatFlags.Left : TextFormatFlags.Right) | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
     }
 
     private void RemoveSelectedCommander()
@@ -189,6 +281,7 @@ public sealed partial class MainForm
 
     private void RefreshParty()
     {
+        RefreshResTargetList();
         var members = _game.GetPartySnapshot().Select(m => (object)m.Name).ToList();
 #if !NO_TARGET_SUPPORT
         _partyList.SetItems(members);

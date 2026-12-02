@@ -1,5 +1,6 @@
 #if DEBUG
 using ProjectNatanz.Core.Data;
+using ProjectNatanz.Core.Modules;
 using ProjectNatanz.Core.State;
 
 namespace ProjectNatanz.App;
@@ -22,6 +23,8 @@ public sealed partial class MainForm
             StartDemoMovement();
             if (Environment.GetCommandLineArgs().Contains("--demo-gateway"))
                 AutoFillGatewayFromClient(_clientPath.Text.Trim());
+            if (Environment.GetCommandLineArgs().Contains("--demo-scroll-end"))
+                foreach (var host in _pages) host.OnWheel(-120_000);
         };
         t.Start();
     }
@@ -84,6 +87,9 @@ public sealed partial class MainForm
         _partyList.SetItems(new object[] { "Exploits", "M3D3" });
 #endif
         _partyCmdList.SetItems(new object[] { "Exploits", "M3D3" });
+        ResTargetFilter.Add("M3D3", _settings.PartyCommand);
+        ResTargetFilter.Add("Kiraz", _settings.PartyCommand);
+        RefreshResTargetList(new[] { "Exploits", "M3D3", "Nightfall", "AhmetBey" });
 
         var chats = new (ChatChannel Ch, string From, string Text)[]
         {
