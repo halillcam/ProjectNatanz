@@ -1,0 +1,73 @@
+using System.Text;
+
+namespace ProjectNatanz.Core.Network;
+
+/// <summary>
+/// Paketleri hex dump olarak dosyaya yazar. Paket yapılarını sunucuya göre çözmek için kullanılır.
+/// Hesap bilgisi taşıyan paketlerin içeriği yazılmaz.
+/// </summary>
+public sealed class PacketLogger : IDisposable
+{
+    /// <summary>İçeriği hiç yazılmayan paketler: gateway login (ID/PW), agent auth (ID/PW).</summary>
+    private static readonly HashSet<ushort> Redacted = new() { 0x6102, 0x6103 };
+
+    private readonly StreamWriter _writer;
+    private readonly object _lock = new();
+
+    public string FilePath { get; }
+
+    public PacketLogger(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        FilePath = Path.Combine(directory, $"packets_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
+        _writer = new StreamWriter(FilePath, false, Encoding.UTF8) { AutoFlush = true };
+    }
+
+    public void Log(string sessionName, PacketSource source, Packet packet)
+    {
+        string direction = source == PacketSource.Client ? "C->S" : "S->C";
+        var sb = new StringBuilder();
+        sb.Append($"[{DateTime.Now:HH:mm:ss.fff}] {sessionName} {direction} 0x{packet.Opcode:X4} len={packet.Length}");
+        if (packet.Encrypted) sb.Append(" enc");
+        if (packet.Massive) sb.Append(" massive");
+
+        // Gateway'de client'ın gönderdiği her şey hesap bilgisi taşıyabilir (login, 2. şifre, captcha).
+        bool redact = Redacted.Contains(packet.Opcode) || (sessionName == "Gateway" && source == PacketSource.Client);
+        if (redact)
+        {
+            sb.AppendLine(" [içerik gizlendi]");
+        }
+        else
+        {
+            sb.AppendLine();
+            AppendHex(sb, packet.GetBytes());
+        }
+
+        lock (_lock)
+            _writer.WriteLine(sb.ToString());
+    }
+
+    private static void AppendHex(StringBuilder sb, byte[] data)
+    {
+        for (int i = 0; i < data.Length; i += 16)
+        {
+            int n = Math.Min(16, data.Length - i);
+            sb.Append($"  {i:X4}  ");
+            for (int j = 0; j < 16; j++)
+                sb.Append(j < n ? $"{data[i + j]:X2} " : "   ");
+            sb.Append(' ');
+            for (int j = 0; j < n; j++)
+            {
+                byte b = data[i + j];
+                sb.Append(b is >= 0x20 and < 0x7F ? (char)b : '.');
+            }
+            sb.AppendLine();
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_lock)
+            _writer.Dispose();
+    }
+}

@@ -1,4 +1,4 @@
-# projectNetBOT
+# Project Natanz
 
 Silkroad Online (vSRO 1.188 / ExSRO) private server botu. C# .NET 8 WinForms, proxy tabanlı.
 Uygulama adı: **Project Natanz** (`ProjectNatanz.exe`), v2.2.
@@ -43,7 +43,7 @@ Tamamen özel çizilmiş koyu tema (turkuaz vurgu), metinler `Strings.cs` içind
 
 - `Media.pk2` client klasöründen okunur (eşya, mob, skill, isimler).
 - Şifreli `skilldata_*enc.txt` dosyaları çözülür: `enc = düz + anahtar[i % 82665] (mod 256)`.
-  Anahtar `src/NetBot.Core/Game/skilldata_enc.key` olarak gömülüdür.
+  Anahtar `src/ProjectNatanz.Core/Game/skilldata_enc.key` olarak gömülüdür.
   ExSRO'daki Godly Rebirth Art (8380–8383) gibi skiller yalnızca bu dosyalardadır.
 - Saldırı mBot tarzıdır: sunucu skill yanıtı (0xB070) gelince sıradaki hazır skill gönderilir.
 - Ağ denetimi: client'ın yerel proxy dışında kurduğu bağlantılar logda
@@ -52,15 +52,21 @@ Tamamen özel çizilmiş koyu tema (turkuaz vurgu), metinler `Strings.cs` içind
 - Fake Game Console: `Media.pk2 → resinfo\ginterface.txt` içinde `GDR_GAMEGUIDE:CIFGameGuide` ⇄ `CIFConsole`.
   Dosya boyutu korunur (boş satırla doldurulur), kapatınca orijinal birebir geri gelir; client kapalıyken uygulanır.
 
+## Kod yapısı
+
+- `src/ProjectNatanz.Core`: proxy, protokol ayrıştırma, oyun durumu, Media.pk2 verisi, bot modülleri, ayarlar (UI bağımlılığı yok).
+- `src/ProjectNatanz.App`: WinForms arayüzü; sayfa başına bir dosya (`Pages/`), özel kontroller (`Ui/`).
+- Ayrıntı ve kurallar: [docs/architecture.md](docs/architecture.md).
+
 ## Derleme ve güncelleme paketi
 
 ```powershell
-dotnet build NetBot.sln
-dotnet publish src/NetBot.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist/publish_v2
+dotnet build ProjectNatanz.sln
+dotnet publish src/ProjectNatanz.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist/publish_v2
 iexpress /N /Q dist\setup\ProjectNatanz_Setup.sed
 iexpress /N /Q dist\setup\ProjectNatanz_Update.sed
 ```
 
 `dist\ProjectNatanz_Setup.exe` sıfır kurulum yapar (`%LOCALAPPDATA%\ProjectNatanz`).
-`dist\ProjectNatanz_Update.exe` mevcut kurulumu (eski CapCut Video Capture / NetBot dahil) bulur, yalnızca exe'yi değiştirir ve kısayolu yeniler;
+`dist\ProjectNatanz_Update.exe` mevcut kurulumu (eski CapCut Video Capture / NetBot kurulumları dahil) bulur, yalnızca exe'yi değiştirir ve kısayolu yeniler;
 `settings.json` ve `profiles\` klasörüne dokunmaz.
