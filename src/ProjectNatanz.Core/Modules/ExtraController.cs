@@ -27,11 +27,16 @@ public sealed class ExtraController : IBotModule
     public bool AlwaysActiveWhenConnected => true;
 
     public ExtraController(GameState game, ExtraSettings settings, Func<BotProxy?> getProxy, Action<string>? log = null)
+        : this(game, settings, () => getProxy()?.Agent != null, p => getProxy()?.SendToServer(p), log)
+    {
+    }
+
+    public ExtraController(GameState game, ExtraSettings settings, Func<bool> isConnected, Action<Packet> send, Action<string>? log = null)
     {
         _game = game;
         _settings = settings;
-        _isConnected = () => getProxy()?.Agent != null;
-        _send = p => getProxy()?.SendToServer(p);
+        _isConnected = isConnected;
+        _send = send;
         _log = log;
         _timer = new Timer(_ => Tick(), null, Timeout.Infinite, Timeout.Infinite);
     }

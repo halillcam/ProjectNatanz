@@ -121,12 +121,11 @@ public sealed partial class MainForm
         setCard.Add(FlowRow(
             Check(L.T("ts.playersOnly"), () => t.PlayersOnly, v => t.PlayersOnly = v),
             Check(L.T("ts.returnPrimary"), () => t.ReturnToPrimaryWhenAlive, v => { t.ReturnToPrimaryWhenAlive = v; _targetSupport.RefreshMasterState(); })));
-        var delays = new NRow { EqualHeight = false, Spacing = Theme.Px(12) };
-        delays.Controls.Add(Field(L.T("ts.minDelay"), Number(() => t.MinDelayMs, 0, 5000, v => t.MinDelayMs = v, "ms"), false).Weight(1, 130));
-        delays.Controls.Add(Field(L.T("ts.maxDelay"), Number(() => t.MaxDelayMs, 0, 5000, v => t.MaxDelayMs = v, "ms"), false).Weight(1, 130));
-        delays.Controls.Add(Field(L.T("ts.cooldown"), Number(() => t.SwitchCooldownMs, 0, 10000, v => t.SwitchCooldownMs = v, "ms"), false).Weight(1, 130));
-        delays.Controls.Add(Field(L.T("ts.range"), Number(() => t.MaxRangeMeters, 5, 150, v => t.MaxRangeMeters = v, "m"), false).Weight(1, 130));
-        setCard.Add(delays);
+        var range = new NRow { EqualHeight = false, Spacing = Theme.Px(12) };
+        range.Controls.Add(Field(L.T("ts.range"), Number(() => t.MaxRangeMeters, TargetSupportRange.MinMeters, TargetSupportRange.MaxMeters, v => t.MaxRangeMeters = v, "m"), false).Weight(1, 130));
+        range.Controls.Add(Field(" ", Check(L.T("ts.unlimitedRange"), () => t.UnlimitedRange, v => t.UnlimitedRange = v), false).Weight(2, 260));
+        setCard.Add(range);
+        setCard.Add(Hint(L.T("ts.instantHint")));
         var hk = new NRow { EqualHeight = false, Spacing = Theme.Px(12) };
         hk.Controls.Add(Field(L.T("ts.hotkey"), FlowRow(_hotkeyBox, clearHotkeyBtn)).Weight(1.3f, 300));
         hk.Controls.Add(Field(L.T("ts.mode"), _hotkeyModeCombo, false).Weight(1, 220));

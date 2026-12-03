@@ -1,6 +1,7 @@
 using ProjectNatanz.Core.Config;
 using ProjectNatanz.Core.Data;
 using ProjectNatanz.Core.Network;
+using ProjectNatanz.Core.Protocol;
 using ProjectNatanz.Core.State;
 using static ProjectNatanz.Core.Protocol.AgentOpcodes;
 
@@ -79,14 +80,10 @@ public sealed class PartyCommandController : IBotModule
         }
 
         if (target.Position.IsValid)
-            _sendToServer(BuildMovePacket(target.Position));
+            _sendToServer(GamePackets.Move(target.Position));
 
-        _sendToServer(new Packet(ClientSelect).WriteUInt(target.UniqueId));
-        _sendToServer(new Packet(ClientActionCommand)
-            .WriteByte(1)
-            .WriteByte(3)
-            .WriteByte(1)
-            .WriteUInt(target.UniqueId));
+        _sendToServer(GamePackets.Select(target.UniqueId));
+        _sendToServer(GamePackets.Trace(target.UniqueId));
 
         _log?.Invoke($"[Trace] {target.Name} takip ediliyor (UID 0x{target.UniqueId:X8}).");
         return true;
@@ -99,7 +96,7 @@ public sealed class PartyCommandController : IBotModule
         _sendToServer(new Packet(ClientActionCommand).WriteByte(2));
         var pos = _game.Me.Position;
         if (pos.IsValid)
-            _sendToServer(BuildMovePacket(pos));
+            _sendToServer(GamePackets.Move(pos));
         _log?.Invoke("[Trace] Takip ve hareket durduruldu.");
     }
 
@@ -173,14 +170,8 @@ public sealed class PartyCommandController : IBotModule
             }
         }
 
-        // 1. Komutanı hedef al (0x7045)
-        _sendToServer(new Packet(ClientSelect).WriteUInt(commander.UniqueId));
-        // 2. Takip komutu gönder (0x7074: flag=1 execute, action=3 trace, targetType=1 entity, uid)
-        _sendToServer(new Packet(ClientActionCommand)
-            .WriteByte(1)
-            .WriteByte(3)
-            .WriteByte(1)
-            .WriteUInt(commander.UniqueId));
+        // Komutan hedef alınmaz (0x7045 yok); yalnızca takip komutu (0x7074 action=3 trace) gönderilir.
+        _sendToServer(GamePackets.Trace(commander.UniqueId));
 
         _log?.Invoke($"[CMD/{message.Channel}] {message.SenderName} -> trace (UID 0x{commander.UniqueId:X8})");
     }
@@ -205,7 +196,8 @@ public sealed class PartyCommandController : IBotModule
             }
         }
 
-        _sendToServer(BuildMovePacket(pos));
+        // Komutan hedef alınmaz; doğrudan komutanın konumuna yürünür (0x7021).
+        _sendToServer(GamePackets.Move(pos));
         _log?.Invoke($"[CMD/{message.Channel}] {message.SenderName} -> move (bölge {pos.XSector}/{pos.YSector}, X:{pos.X:F0}, Y:{pos.Y:F0})");
     }
 
@@ -217,7 +209,7 @@ public sealed class PartyCommandController : IBotModule
         // Mevcut konuma yürüme paketi göndererek hareketi anında durdur (0x7021)
         var pos = _game.Me.Position;
         if (pos.IsValid)
-            _sendToServer(BuildMovePacket(pos));
+            _sendToServer(GamePackets.Move(pos));
 
         _log?.Invoke($"[CMD/{message.Channel}] {message.SenderName} -> stop");
     }
@@ -243,22 +235,6 @@ public sealed class PartyCommandController : IBotModule
             .WriteUShort(scroll.Info.UseTypeFlag));
 
         _log?.Invoke($"[CMD/{message.Channel}] {message.SenderName} -> return (slot {scroll.Slot}, {scroll.Info.CodeName})");
-    }
-
-    private static Packet BuildMovePacket(Position pos)
-    {
-        ushort region = (ushort)(pos.XSector | (pos.YSector << 8));
-        var p = new Packet(ClientMove)
-            .WriteByte(1)
-            .WriteByte(pos.XSector)
-            .WriteByte(pos.YSector);
-
-        if ((region & 0x8000) != 0)
-            p.WriteInt((int)pos.X).WriteInt((int)pos.Z).WriteInt((int)pos.Y);
-        else
-            p.WriteShort((short)pos.X).WriteShort((short)pos.Z).WriteShort((short)pos.Y);
-
-        return p;
     }
 
     /// <summary>

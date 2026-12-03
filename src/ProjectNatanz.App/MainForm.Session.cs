@@ -93,6 +93,7 @@ public sealed partial class MainForm
         _proxy = new BotProxy(login.GatewayHost, login.GatewayPort, localGatewayPort, login.LocalAgentPort, redirectedDomain)
         {
             AgentPacketHandler = agentHandler.Handle,
+            OwnerPid = () => _clientWindow.ClientPid,
         };
         _proxy.Log += AppendLog;
         _proxy.AgentConnected += () =>

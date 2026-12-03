@@ -20,7 +20,7 @@ Launch / Platform: işletim sistemi ile konuşan altyapı (hosts, portproxy, pkt
 
 | Klasör | Sorumluluk |
 |---|---|
-| `Network/` | TCP proxy (`BotProxy`, `ProxySession`), `Packet`, paket logu, `Security/` (Blowfish, SRO handshake) |
+| `Network/` | TCP proxy (`BotProxy`, `ProxySession`; `ClientOwnership`: bot yalnızca kendi başlattığı client PID’ine bağlanır, diğer client’lar işlenmeden aktarılır), `Packet`, paket logu, `Security/` (Blowfish, SRO handshake) |
 | `Protocol/` | Opcode tablosu (`AgentOpcodes`), istemci paket üreticileri (`GamePackets`), sunucu paket ayrıştırıcıları: `AgentPacketHandler.*.cs` (CharData, Spawn, Party, Chat, Character, Combat, Inventory), `SpawnParser`, `ItemParser` |
 | `State/` | Oyun durumu: `GameState`, `Character`, `Entity`, `InventoryItem`, `PartyMember`, `Position`, `ChatMessage` |
 | `Data/` | Media.pk2 verisi: `ItemDatabase` (pk2 okuma, skilldata enc çözme), `ItemInfo`, `SkillInfo`, `CharacterObjInfo`, gömülü `skilldata_enc.key` |

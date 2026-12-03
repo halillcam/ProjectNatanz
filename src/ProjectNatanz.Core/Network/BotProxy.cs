@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Net.Sockets;
 using System.Net;
+using ProjectNatanz.Core.Platform;
 
 namespace ProjectNatanz.Core.Network;
 
@@ -34,6 +36,12 @@ public sealed class BotProxy : IDisposable
 
     /// <summary>Agent paketleri (oyun içi) için işleyici. Dönüş kuralı <see cref="ProxySession.PacketHandler"/> ile aynı.</summary>
     public Func<ProxySession, PacketSource, Packet, Packet?>? AgentPacketHandler { get; set; }
+
+    /// <summary>
+    /// Botun başlattığı client'ın PID'i (0 = bilinmiyor). Başka süreçlerden gelen bağlantılar bota bağlanmaz,
+    /// gerçek sunucuya işlenmeden aktarılır (aynı anda açık ikinci bot / oyun client'ı çalışmaya devam eder).
+    /// </summary>
+    public Func<int>? OwnerPid { get; set; }
 
     /// <summary>null değilse tüm paketler bu dosyaya yazılır.</summary>
     public PacketLogger? PacketLogger { get; set; }
@@ -76,14 +84,19 @@ public sealed class BotProxy : IDisposable
             try { client = await _gatewayListener!.AcceptTcpClientAsync(_cts.Token); }
             catch { return; }
 
-            var session = new ProxySession("Gateway", client)
+            bool own = IsOwnConnection(client, _localGatewayPort, "Gateway");
+            var session = new ProxySession(own ? "Gateway" : "Gateway (diğer client)", client)
             {
                 GracefulCloseMessage = "[Gateway] Giriş oturumu tamamlandı.",
+                // Diğer client'ların da agent'a bu proxy üzerinden gelmesi için login cevabı herkes için yeniden yazılır.
                 PacketHandler = HandleGatewayPacket,
-                PacketObserver = (s, src, p) => PacketLogger?.Log(s.Name, src, p),
+                PacketObserver = own ? (s, src, p) => PacketLogger?.Log(s.Name, src, p) : null,
             };
-            session.Log += m => Log?.Invoke(m);
-            Gateway = session;
+            if (own)
+            {
+                session.Log += m => Log?.Invoke(m);
+                Gateway = session;
+            }
             _ = session.RunAsync(_gatewayHost, _gatewayPort);
         }
     }
@@ -103,6 +116,12 @@ public sealed class BotProxy : IDisposable
                 continue;
             }
 
+            if (!IsOwnConnection(client, _localAgentPort, "Agent"))
+            {
+                RelayForeignAgent(client);
+                continue;
+            }
+
             if (Gateway != null)
                 Gateway.GracefulCloseExpected = true;
 
@@ -114,12 +133,49 @@ public sealed class BotProxy : IDisposable
             session.Log += m => Log?.Invoke(m);
             session.Closed += _ =>
             {
-                if (Agent == session) Agent = null;
+                // Yalnızca güncel agent kapanınca bildir: yerine yenisi geldiyse eski oturumun kapanışı
+                // modülleri (Koruma, Ekstra, Party CMD...) durdurmasın.
+                if (Agent != session) return;
+                Agent = null;
                 AgentDisconnected?.Invoke();
             };
             Agent = session;
             AgentConnected?.Invoke();
             _ = session.RunAsync(_agentHost, _agentPort);
+        }
+    }
+
+    /// <summary>Başka bir client'ın agent bağlantısı: paket işleyici / GameState olmadan gerçek agent'a aktarılır.</summary>
+    private void RelayForeignAgent(TcpClient client)
+    {
+        var relay = new ProxySession("Agent (diğer client)", client) { GracefulCloseExpected = true };
+        _ = relay.RunAsync(_agentHost!, _agentPort);
+    }
+
+    private bool IsOwnConnection(TcpClient client, int listenPort, string kind)
+    {
+        int ownerPid = OwnerPid?.Invoke() ?? 0;
+        if (ownerPid <= 0 || client.Client.RemoteEndPoint is not IPEndPoint peer)
+            return true;
+
+        int peerPid = TcpPortMonitor.FindConnectionOwnerPid(peer.Port, listenPort);
+        bool own = ClientOwnership.IsOwnClient(ownerPid, peerPid, ProcessName(peerPid));
+        if (!own)
+            Log?.Invoke($"[{kind}] Başka bir client bağlandı (pid {peerPid}); bot bu client'ı takip etmiyor, bağlantı işlenmeden sunucuya aktarılıyor.");
+        return own;
+    }
+
+    private static string? ProcessName(int pid)
+    {
+        if (pid <= 0) return null;
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            return p.ProcessName;
+        }
+        catch
+        {
+            return null;
         }
     }
 

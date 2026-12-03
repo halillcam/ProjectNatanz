@@ -20,7 +20,7 @@ public static class ResTargetFilter
     {
         if (string.IsNullOrWhiteSpace(name)) return false;
         string trimmed = name.Trim();
-        return settings.ResTargets.Any(t => t.Trim().Equals(trimmed, StringComparison.OrdinalIgnoreCase));
+        return settings.ResTargets.ToArray().Any(t => t.Trim().Equals(trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Listeye ekler; zaten varsa false.</summary>

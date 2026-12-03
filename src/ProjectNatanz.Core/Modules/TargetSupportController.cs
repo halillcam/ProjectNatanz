@@ -16,7 +16,8 @@ public sealed record TargetSupportStatus(
 
 /// <summary>
 /// Yedekli (1. ve 2. Master) Target Support otomasyon modülü.
-/// mBot tarzı Min/Max hedef alma gecikmesi, hedef değiştirme soğuma süresi ve metre cinsinden menzil uygular.
+/// Master saldırdığı (skill veya normal saldırı, 0xB070/0xB071) anda hedefi gecikmesiz alır; Master başka hedefe geçince
+/// yeni hedef de anında gelir. Menzil metre cinsindendir veya sınırsız olabilir.
 /// <see cref="AlwaysActiveWhenConnected"/> false olduğu için Botu Başlat ile devreye girer, Botu Durdur ile durur.
 /// </summary>
 public sealed class TargetSupportController : IBotModule
@@ -40,7 +41,9 @@ public sealed class TargetSupportController : IBotModule
     private long _lastMasterTargetTickMs;
     private uint _lastLockedTargetId;
     private long _lastLockTickMs;
-    private CancellationTokenSource? _pendingLockCts;
+
+    /// <summary>Aynı hedef zaten seçiliyken her isabet paketinde 0x7045 tekrar gönderilmesin diye kısa tekrar penceresi.</summary>
+    private const int SameTargetResendMs = 1000;
 
     public string Name => "Target Support";
     public bool AlwaysActiveWhenConnected => false;
@@ -148,38 +151,33 @@ public sealed class TargetSupportController : IBotModule
             {
                 _hotkeyToggleOn = !_hotkeyToggleOn;
                 nowOn = _hotkeyToggleOn;
-                if (!nowOn) CancelPendingLock();
             }
             _log?.Invoke($"[TargetSupport] Kısayol ({keyText}) -> {(nowOn ? "AÇILDI" : "KAPATILDI")}.");
             if (nowOn)
-                TryLockLastKnownMasterTarget(immediate: true);
+                TryLockLastKnownMasterTarget();
             RefreshMasterState();
             return;
         }
 
         if (mode == "Press")
         {
-            TryLockLastKnownMasterTarget(immediate: true);
+            TryLockLastKnownMasterTarget();
             RefreshMasterState();
             return;
         }
 
         // Hold modu: basıldığı anda Master'ın son hedefi varsa hemen kilitle.
-        TryLockLastKnownMasterTarget(immediate: true);
+        TryLockLastKnownMasterTarget();
         RefreshMasterState();
     }
 
     private void OnHotkeyReleased()
     {
         if (NormalizedHotkeyMode() == "Hold")
-        {
-            lock (_lock)
-                CancelPendingLock();
             RefreshMasterState();
-        }
     }
 
-    private void TryLockLastKnownMasterTarget(bool immediate)
+    private void TryLockLastKnownMasterTarget()
     {
         RefreshMasterState();
         uint targetUid;
@@ -202,11 +200,7 @@ public sealed class TargetSupportController : IBotModule
             return;
 
         lock (_lock)
-        {
-            CancelPendingLock();
-            if (immediate)
-                CommitTargetLockLocked(targetUid, masterName);
-        }
+            CommitTargetLockLocked(targetUid, masterName);
     }
 
     public TargetSupportStatus CurrentStatus
@@ -225,7 +219,6 @@ public sealed class TargetSupportController : IBotModule
             _active = true;
             _lastLockedTargetId = 0;
             _lastLockTickMs = 0;
-            CancelPendingLock();
         }
         RefreshMasterState();
     }
@@ -236,16 +229,8 @@ public sealed class TargetSupportController : IBotModule
         {
             _active = false;
             _hotkeyToggleOn = false;
-            CancelPendingLock();
         }
         RefreshMasterState();
-    }
-
-    private void CancelPendingLock()
-    {
-        _pendingLockCts?.Cancel();
-        _pendingLockCts?.Dispose();
-        _pendingLockCts = null;
     }
 
     public void RefreshMasterState()
@@ -381,48 +366,19 @@ public sealed class TargetSupportController : IBotModule
                 return;
         }
 
-        int switchCd = Math.Max(0, _settings.SwitchCooldownMs);
-        int minDelay = Math.Max(0, _settings.MinDelayMs);
-        int maxDelay = Math.Max(minDelay, _settings.MaxDelayMs);
-        int delay = maxDelay > minDelay ? Random.Shared.Next(minDelay, maxDelay + 1) : minDelay;
-
-        CancellationToken ct;
         lock (_lock)
         {
-            if (_lastLockedTargetId == targetUid && now - _lastLockTickMs < Math.Max(800, switchCd))
+            // Gecikme / soğuma yok: Master saldırdığı anda hedef alınır. Yalnızca zaten seçili aynı hedef tekrar gönderilmez.
+            if (IsAlreadyLockedLocked(targetUid, now))
                 return;
-            if (_lastLockedTargetId != 0 && _lastLockedTargetId != targetUid && now - _lastLockTickMs < switchCd)
-                return;
-
-            CancelPendingLock();
-            if (delay == 0)
-            {
-                CommitTargetLockLocked(targetUid, master.Name);
-                return;
-            }
-
-            _pendingLockCts = new CancellationTokenSource();
-            ct = _pendingLockCts.Token;
+            CommitTargetLockLocked(targetUid, master.Name);
         }
-
-        string capturedMaster = master.Name;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(delay, ct);
-                lock (_lock)
-                {
-                    if (ct.IsCancellationRequested || !_active || !_settings.Enabled || !_isConnected())
-                        return;
-                    if (!IsHotkeyAllowingAutoLockLocked())
-                        return;
-                    CommitTargetLockLocked(targetUid, capturedMaster);
-                }
-            }
-            catch (OperationCanceledException) { }
-        });
     }
+
+    private bool IsAlreadyLockedLocked(uint targetUid, long now) =>
+        targetUid == _lastLockedTargetId &&
+        _game.CurrentTargetId == targetUid &&
+        now - _lastLockTickMs < SameTargetResendMs;
 
     private bool IsValidTarget(uint targetUid, out Entity? target)
     {
@@ -431,7 +387,9 @@ public sealed class TargetSupportController : IBotModule
             return false;
 
         target = _game.FindEntityById(targetUid);
-        if (target == null || target.IsDead)
+        if (target == null)
+            return !_settings.PlayersOnly; // spawn listesinde yok (ör. uzak): türü doğrulanamaz, yalnızca "sadece oyuncu" kapalıyken alınır
+        if (target.IsDead)
             return false;
 
         if (target.IsPlayer && _game.IsPartyMember(target.Name))
@@ -446,24 +404,16 @@ public sealed class TargetSupportController : IBotModule
             if (!target.IsPlayer && !target.IsMob) return false;
         }
 
-        int maxMeters = Math.Max(5, _settings.MaxRangeMeters);
-        if (_game.Me.Position.IsValid && target.Position.IsValid)
-        {
-            float dist = _game.Me.Position.DistanceTo(target.Position);
-            if (dist > maxMeters)
-                return false;
-        }
-
-        return true;
+        return TargetSupportRange.IsInRange(_settings, _game.Me.Position, target.Position);
     }
 
     private void CommitTargetLockLocked(uint targetUid, string masterName)
     {
-        if (!IsValidTarget(targetUid, out var target) || target == null)
+        if (!IsValidTarget(targetUid, out var target))
             return;
 
-        string targetKind = target.IsPlayer ? "Oyuncu" : "Mob";
-        string targetName = string.IsNullOrEmpty(target.Name) ? $"0x{target.UniqueId:X8}" : target.Name;
+        string targetKind = target == null ? "?" : target.IsPlayer ? "Oyuncu" : "Mob";
+        string targetName = string.IsNullOrEmpty(target?.Name) ? $"0x{targetUid:X8}" : target.Name;
 
         _lastLockedTargetId = targetUid;
         _lastLockTickMs = Environment.TickCount64;
@@ -473,7 +423,8 @@ public sealed class TargetSupportController : IBotModule
 
         _sendToServer(new Packet(ClientSelect).WriteUInt(targetUid));
         _game.CurrentTargetId = targetUid;
-        _game.RaiseTargetChanged(target);
+        if (target != null)
+            _game.RaiseTargetChanged(target);
 
         _log?.Invoke($"[TargetSupport] Hedef kilitlendi: {targetName} ({targetKind}, UID 0x{targetUid:X8}) — Master: {masterName}");
         StatusChanged?.Invoke(snapshot);

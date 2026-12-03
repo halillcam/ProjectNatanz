@@ -14,6 +14,7 @@ public sealed partial class MainForm
     private readonly NTextBox _commanderInput = new("", L.T("party.nickInput"));
     private readonly NComboBox _resSkillCombo = new(380);
     private readonly NListView _resTargetList = new() { VisibleRows = 6, RowHeight = Theme.Px(28), EmptyText = L.T("party.resTargetsEmpty") };
+    private readonly NLabel _resTargetMode = new("", Theme.LabelStrong, Theme.OnSurfaceVariant) { Wrap = true };
 
     private Control BuildPartyPage()
     {
@@ -113,6 +114,7 @@ public sealed partial class MainForm
         remove.Click += (_, _) => RemoveSelectedResTarget();
 
         var column = ListColumn(SectionLabel(L.T("party.resTargets")), _resTargetList, add, remove);
+        column.Controls.Add(_resTargetMode);
         column.Controls.Add(Hint(L.T("party.resTargetsHint")));
         return column;
     }
@@ -161,6 +163,15 @@ public sealed partial class MainForm
             .Where(t => !inParty.Contains(t, StringComparer.OrdinalIgnoreCase))
             .Select(t => (object)new ResTargetChoice(t, false)));
         _resTargetList.SetItems(items);
+        RefreshResTargetMode();
+    }
+
+    /// <summary>Listenin şu anki etkisini açıkça yazar: boşsa herkes, doluysa yalnızca işaretliler reslenir.</summary>
+    private void RefreshResTargetMode()
+    {
+        int count = _settings.PartyCommand.ResTargets.Count;
+        _resTargetMode.Text = count == 0 ? L.T("party.resModeAll") : L.F("party.resModeListed", count);
+        _resTargetMode.ForeColor = count == 0 ? Theme.Warning : Theme.Success;
     }
 
     private void DrawResTargetRow(Graphics g, object item, Rectangle row, RowState state)
@@ -175,7 +186,10 @@ public sealed partial class MainForm
 
         Color fg = !choice.InParty ? Theme.Outline : listed ? Theme.OnSuccessContainer : Theme.OnSurface;
         var font = listed ? Theme.LabelStrong : Theme.Body;
-        string tag = choice.InParty ? "" : L.T("party.notInParty");
+        bool anyListed = _settings.PartyCommand.ResTargets.Count > 0;
+        string tag = !choice.InParty ? L.T("party.notInParty")
+            : listed ? L.T("party.resTagYes")
+            : anyListed ? L.T("party.resTagNo") : "";
         int tagW = tag.Length > 0 ? Theme.Measure(tag, Theme.SmallStrong).Width + Theme.Px(12) : 0;
         Theme.TextLeft(g, choice.Name, font, Theme.Mirror(new Rectangle(x, row.Y, row.Right - x - tagW - Theme.Px(6), row.Height), w), fg);
         if (tagW > 0)

@@ -13,6 +13,10 @@ public static class GamePackets
     public static Packet Attack(uint uid) =>
         new Packet(ClientActionCommand).WriteByte(1).WriteByte(1).WriteByte(1).WriteUInt(uid);
 
+    /// <summary>Oyuncuyu takip et (0x7074: execute, action=3 trace, target=entity). Hedef seçimi (0x7045) gerektirmez.</summary>
+    public static Packet Trace(uint uid) =>
+        new Packet(ClientActionCommand).WriteByte(1).WriteByte(3).WriteByte(1).WriteUInt(uid);
+
     /// <summary>Skill kullanımı. <paramref name="targetUid"/> 0 ise hedefsiz (buff / alan skili).</summary>
     public static Packet CastSkill(uint skillId, uint targetUid)
     {

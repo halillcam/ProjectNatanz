@@ -247,6 +247,40 @@ public sealed partial class TcpPortMonitor : IDisposable
     public static List<TcpRowInfo> QueryTcpRowsForPid(int pid)
     {
         var result = new List<TcpRowInfo>();
+        foreach (var row in ReadOwnerPidRows())
+        {
+            if ((int)row.OwningPid != pid) continue;
+            if (row.State == 2) continue; // LISTEN
+
+            int remotePort = NetworkPort(row.RemotePort);
+            if (remotePort == 0) continue;
+
+            string remoteIp = new IPAddress(row.RemoteAddr).ToString();
+            result.Add(new TcpRowInfo(remoteIp, remotePort, FormatState(row.State)));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Yerel <paramref name="clientPort"/> portundan <paramref name="serverPort"/> portuna bağlı TCP soketinin sahibi PID'i
+    /// (ör. proxy'mize bağlanan client süreci). Bulunamazsa 0.
+    /// </summary>
+    public static int FindConnectionOwnerPid(int clientPort, int serverPort)
+    {
+        foreach (var row in ReadOwnerPidRows())
+        {
+            if (row.State == 2) continue; // LISTEN
+            if (NetworkPort(row.LocalPort) == clientPort && NetworkPort(row.RemotePort) == serverPort)
+                return (int)row.OwningPid;
+        }
+        return 0;
+    }
+
+    private static int NetworkPort(uint raw) => (int)(((raw & 0xFF) << 8) | ((raw >> 8) & 0xFF));
+
+    private static List<MibTcpRowOwnerPid> ReadOwnerPidRows()
+    {
+        var result = new List<MibTcpRowOwnerPid>();
         int size = 0;
         uint ret = GetExtendedTcpTable(IntPtr.Zero, ref size, false, AfInet, TcpTableOwnerPidAll, 0);
         if (ret != ErrorInsufficientBuffer && ret != 0)
@@ -261,25 +295,13 @@ public sealed partial class TcpPortMonitor : IDisposable
             int count = Marshal.ReadInt32(buffer);
             int rowSize = Marshal.SizeOf<MibTcpRowOwnerPid>();
             long offset = buffer.ToInt64() + sizeof(uint);
-
             for (int i = 0; i < count; i++)
-            {
-                var row = Marshal.PtrToStructure<MibTcpRowOwnerPid>(new IntPtr(offset + (long)i * rowSize));
-                if ((int)row.OwningPid != pid) continue;
-                if (row.State == 2) continue; // LISTEN
-
-                int remotePort = (int)(((row.RemotePort & 0xFF) << 8) | ((row.RemotePort >> 8) & 0xFF));
-                if (remotePort == 0) continue;
-
-                string remoteIp = new IPAddress(row.RemoteAddr).ToString();
-                result.Add(new TcpRowInfo(remoteIp, remotePort, FormatState(row.State)));
-            }
+                result.Add(Marshal.PtrToStructure<MibTcpRowOwnerPid>(new IntPtr(offset + (long)i * rowSize)));
         }
         finally
         {
             Marshal.FreeHGlobal(buffer);
         }
-
         return result;
     }
 

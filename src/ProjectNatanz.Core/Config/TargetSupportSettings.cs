@@ -7,13 +7,15 @@ public sealed class TargetSupportSettings
     public string BackupMaster { get; set; } = "";
     /// <summary>Eski menzil alanı (geriye dönük uyumluluk).</summary>
     public int MaxRange { get; set; } = 500;
-    /// <summary>Maksimum hedef menzili (metre, varsayılan 30m).</summary>
+    /// <summary>Maksimum hedef menzili (metre, varsayılan 30m, en fazla 1000m).</summary>
     public int MaxRangeMeters { get; set; } = 30;
-    /// <summary>Hedef alma minimum gecikmesi (ms).</summary>
+    /// <summary>İşaretliyse menzil sınırı yok: Master'ın hedefi ne kadar uzakta olursa olsun alınır.</summary>
+    public bool UnlimitedRange { get; set; } = false;
+    /// <summary>Kullanılmıyor (v2.2.3'te gecikme kaldırıldı); eski ayar dosyalarıyla uyum için korunur.</summary>
     public int MinDelayMs { get; set; } = 350;
-    /// <summary>Hedef alma maksimum gecikmesi (ms).</summary>
+    /// <summary>Kullanılmıyor (v2.2.3'te gecikme kaldırıldı); eski ayar dosyalarıyla uyum için korunur.</summary>
     public int MaxDelayMs { get; set; } = 850;
-    /// <summary>Hedef değiştirme soğuma süresi (ms).</summary>
+    /// <summary>Kullanılmıyor (v2.2.3'te soğuma kaldırıldı); eski ayar dosyalarıyla uyum için korunur.</summary>
     public int SwitchCooldownMs { get; set; } = 1200;
     /// <summary>İşaretliyse yalnızca oyuncu hedefleri kilitlenir, mob hedefleri yoksayılır.</summary>
     public bool PlayersOnly { get; set; } = false;
