@@ -1,75 +1,81 @@
 # Project Natanz
 
-**Silkroad Online (vSRO 1.188 / ExSRO) private server oyuncu yardımcısı / botu** — C# .NET 8, WinForms, proxy tabanlı. Açık kaynak (MIT).
+**English** · [Türkçe](README.tr.md)
 
-> **EN:** Project Natanz is an open-source player-assist bot for Silkroad Online private servers. It sits as a local proxy between `sro_client.exe` and the server, decodes the game protocol and automates potions, hunting, pickup, party commands, resurrection and smart enemy targeting. It never touches the client process. English UI is available (TR / EN / AR). See [Build](#derleme) and [License](#lisans).
+**An open-source player-assist bot for Silkroad Online (vSRO 1.188 / ExSRO) private servers** — C# .NET 8, WinForms, proxy based. MIT licensed.
 
-## Sorumluluk reddi
+Project Natanz sits as a local proxy between `sro_client.exe` and the game server, decodes the game protocol and automates potions, hunting, pickup, party commands, resurrection and smart enemy targeting. It never touches the client process.
 
-- Yalnızca **kendi hesabında** ve **sunucu yöneticisinin bot kullanımına izin verdiği** sunucularda kullan. Çoğu sunucuda bot kullanımı kurallara aykırıdır ve ban sebebidir.
-- Yazılım "olduğu gibi" sunulur (bkz. [LICENSE](LICENSE)); kullanımdan doğacak sonuçlar kullanıcıya aittir.
-- Bu proje anti-cheat atlatmaya yönelik değildir ve böyle bir özellik içermez. Oyun istemcisine kod enjekte etmez, istemci dosyalarını yamalamaz (isteğe bağlı "Fake Game Console" yalnızca `Media.pk2` içindeki bir arayüz satırını değiştirir ve geri alınabilir).
+## Disclaimer
 
-## Özellikler
+- Use it only on **your own account** and on servers whose **administrator allows bot use**. Many servers forbid bots and ban for them.
+- The software is provided "as is" (see [LICENSE](LICENSE)); you are responsible for how you use it.
+- This project is not meant to bypass anti-cheat and contains no such feature. It does not inject code into the game client and does not patch client files. (The optional "Fake Game Console" only changes one UI line inside `Media.pk2` and can be reverted.)
 
-| Sayfa | İçerik |
+## Features
+
+| Page | What it does |
 |---|---|
-| Panel | HP/MP/Berserk, seviye, SP, altın, konum + bölge adı, öldürülen mob, bot / client / oyunda geçen süre |
-| Bağlantı | Client yolu seçince gateway/domain/port'u `Media.pk2`'den otomatik doldurma, hosts / portproxy yönlendirmesi, paket kaydı |
-| Koruma | Çantadaki gerçek potlardan HP/MP/Vigor seçimi, pill, gecikme ve rastgele sapma |
-| Kasılma & Saldırı | Alan merkezi + yarıçap, alandaki tüm moblara kesintisiz saldırı (Party/Unique filtresi), skill/buff rotasyonu, el yakma, Berserk kuralları |
-| Toplama | SOX, derece, tablet/elixir/altın filtreleri, pet veya karakterle toplama, şehir/banka/tamir döngüsü (deneysel) |
-| Parti & CMD | Sohbetten komut (trace/move/stop/sit/return), komutan listesi |
-| Otomatik Res | Parti üyelerinden hangilerini resleyeceğini seçme, menzile yaklaşıp res atma |
-| Target Support | Akıllı Target Enemy tuşu: rakip takım, korumada olmayan, buff'sız ve düşük canlı rakibi seçer |
-| Target Bot | Master tabanlı hedef alma (1. ve 2. master), hotkey |
-| Sohbet | Oyun içi sohbet: All / PM / Party / Global / Guild / Union filtreleri |
-| Ses & Uyarılar | Oyuncu saldırısı, GM radarı, Unique ve ölüm uyarısı, ana ses seviyesi |
-| Ekstra | Kale Kalbi / Unique otomatik seçimi, Fake Game Console |
+| Dashboard | HP/MP/Berserk, level, SP, gold, position + region name, kills, bot / client / in-game time |
+| Connection | Auto-fills gateway/domain/port from `Media.pk2` when you pick the client, hosts / portproxy redirect, packet log |
+| Protection | HP/MP/Vigor potions picked from the real inventory, pills, delays with random jitter |
+| Training & Attack | Area center + radius, continuous attack on every mob in the area (Party/Unique filters), skill/buff rotation, imbue, Berserk rules |
+| Pickup | SOX, degree, tablet/elixir/gold filters, pickup with pet or character, town/bank/repair loop (experimental) |
+| Party & CMD | Chat commands (trace/move/stop/sit/return), commander list |
+| Auto-Res | Choose which party members this bot resurrects; walks into range and casts |
+| Target Support | Smart Target Enemy key: picks the best enemy (opposing team, not protected, unbuffed, low HP) |
+| Target Bot | Master based targeting (primary and backup master), hotkey |
+| Chat | In-game chat with All / PM / Party / Global / Guild / Union filters and search |
+| Sounds & Alerts | Player-attack alert, GM radar, Unique and death alerts, master volume |
+| Extra | Fortress Heart / Unique auto-select, Fake Game Console |
 
-Ayarlar `settings.json` ve karakter başına `profiles/<karakter>.json` dosyalarına otomatik kaydedilir.
+Settings are saved automatically to `settings.json` and per character to `profiles/<character>.json`. The UI is available in Turkish, English and Arabic (RTL).
 
-## Nasıl çalışır?
+## How it works
 
 ```
-sro_client.exe  ⇄  Project Natanz (yerel proxy 7001 / 16001)  ⇄  oyun sunucusu
+sro_client.exe  ⇄  Project Natanz (local proxy 7001 / 16001)  ⇄  game server
 ```
 
-Bot istemciye hiçbir şey enjekte etmez; ağ trafiğinin arasında durur, paketleri çözer ve gerektiğinde kendi paketlerini ekler. `Media.pk2` (eşya, mob, skill, isimler) client klasöründen salt okunur kullanılır.
+The bot injects nothing into the client. It sits in the network path, decodes packets and adds its own when needed. `Media.pk2` (items, mobs, skills, names) is read from the client folder, read-only.
 
-## Kurulum ve kullanım
+## Install and use
 
-1. [Releases](../../releases) sayfasından son sürümü indir. **Setup** sıfır kurulum, **Update** mevcut kurulumu günceller (ayarlarına dokunmaz). **NoTS** paketleri Target Support'suz sürümdür.
-2. Programı **yönetici olarak** çalıştır (hosts yönlendirmesi için gerekli).
-3. **Bağlantı** sayfasında `sro_client.exe` yolunu seç; gateway bilgileri otomatik dolar, gerekirse elle düzelt.
-4. **Client Başlat** ile client'ı aç, oyunda giriş yap, ayarları yap, **Botu Başlat**'a bas.
+1. Download the latest build from [Releases](../../releases). **Setup** is a fresh install, **Update** upgrades an existing install (keeps your settings). **NoTS** packages are the Target Support-free edition.
+2. Unzip, then run `install.cmd` (setup) or `update.cmd` (update). Run the program **as administrator** (needed for the hosts redirect).
+3. On the **Connection** page pick your `sro_client.exe`; gateway details are filled in automatically, fix them by hand if needed.
+4. Press **Start Client**, log in, adjust the settings and press **Start Bot**.
 
-Koruma, Parti CMD, Otomatik Res, GM radarı ve Ekstra, Botu Başlat'tan bağımsız olarak oyuna bağlı olduğun sürece çalışır.
+Protection, Party CMD, Auto-Res, GM radar and Extra run whenever you are connected, independent of Start Bot.
 
-## Derleme
+## Build
 
-Gereksinimler: Windows, .NET SDK 8 (`global.json`).
+Requirements: Windows and .NET SDK 8 (see `global.json`).
 
 ```powershell
 dotnet build ProjectNatanz.sln
-# Tek dosya yayın:
+# Single-file publish:
 dotnet publish src/ProjectNatanz.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist/publish
-# Target Support'suz sürüm:
+# Edition without Target Support:
 dotnet publish src/ProjectNatanz.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:Edition=NoTargetSupport -o dist/publish_nots
 ```
 
-**Şifreli skill tabloları:** Bazı sunucular `skilldata_*enc.txt` dosyalarını şifreler. Çözme anahtarı oyun verisinden türetildiği için depoda yer almaz. Anahtarı `src/ProjectNatanz.Core/Data/skilldata_enc.key` olarak koyarsan derleme sırasında gömülür; yoksa bot yine çalışır, yalnızca bu tablolarda bulunan skiller (ör. ExSRO'daki bazı Res skilleri) otomatik tanınmaz.
+**Encrypted skill tables:** some servers encrypt their `skilldata_*enc.txt` files. The decryption key is derived from game data, so it is not in this repository. Put it at `src/ProjectNatanz.Core/Data/skilldata_enc.key` and it is embedded at build time; without it the bot still works, only skills that exist solely in those tables (for example some Res skills on ExSRO) are not recognized automatically.
 
-## Kod yapısı
+## Code structure
 
-- `src/ProjectNatanz.Core` — proxy, protokol ayrıştırma, oyun durumu, `Media.pk2` verisi, bot modülleri, ayarlar (arayüz bağımlılığı yok).
-- `src/ProjectNatanz.App` — WinForms arayüzü; sayfa başına bir dosya (`Pages/`), özel çizilmiş kontroller (`Ui/`), metinler `Strings*.cs`.
-- Ayrıntı ve kurallar: [docs/architecture.md](docs/architecture.md).
+- `src/ProjectNatanz.Core` — proxy, protocol parsing, game state, `Media.pk2` data, bot modules, settings (no UI dependency).
+- `src/ProjectNatanz.App` — WinForms UI; one file per page (`Pages/`), custom-drawn controls (`Ui/`), texts in `Strings*.cs`.
+- Details and rules: [docs/architecture.md](docs/architecture.md).
 
-## Katkı
+## Contributing
 
-Hata bildirimi ve pull request'ler açıktır. Kurallar: davranışı değiştirmeyen düzenlemeler ayrı commit olsun; `dotnet build` 0 uyarı / 0 hata vermeli (uyarılar hata sayılır); metinleri doğrudan koda değil `Strings` dosyalarına yaz. Anti-cheat atlatmaya yönelik katkılar kabul edilmez.
+Bug reports and pull requests are welcome. Rules: keep behavior-neutral refactors in separate commits; `dotnet build` must finish with 0 warnings / 0 errors (warnings are errors); put texts in the `Strings` files, not in code. Contributions aimed at bypassing anti-cheat are not accepted.
 
-## Lisans
+## How it was built
 
-[MIT](LICENSE) © 2026 halillcam
+This project was developed with the help of AI models — **Claude Opus 5.5** and **Gemini 4 Neon**. The architecture and all design decisions were designed entirely by **DeveloperNatanz**.
+
+## License
+
+[MIT](LICENSE) © 2026 DeveloperNatanz
