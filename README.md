@@ -6,6 +6,22 @@
 
 Project Natanz sits as a local proxy between `sro_client.exe` and the game server, decodes the game protocol and automates potions, hunting, pickup, party commands, resurrection and smart enemy targeting. It never touches the client process.
 
+## Download
+
+Latest version: **v2.2.4** — [release page](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.4) · [all releases](https://github.com/halillcam/ProjectNatanz/releases)
+
+| Edition | Fresh install | Update an existing install |
+|---|---|---|
+| **Full** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_Full_Setup_v2.2.4.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_Full_Update_v2.2.4.zip) |
+| **NoTS** (without Target Support) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_NoTS_Setup_v2.2.4.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_NoTS_Update_v2.2.4.zip) |
+
+- **Full:** every feature, including the **Target Support** page (Smart Target Enemy key) and the **Target Bot** page (master-based targeting).
+- **NoTS:** the same bot **without** Target Support and Target Bot: no targeting pages, no targeting hotkey, and the GM radar's "stop Target Support" option is hidden. Everything else (protection, attack, pickup, party CMD, Auto-Res, alerts, chat…) is identical.
+- **Setup:** first-time install into `%LOCALAPPDATA%\ProjectNatanz` with a desktop shortcut.
+- **Update:** finds your existing install and replaces only the program; your `settings.json` and `profiles\` are kept. You can switch between Full and NoTS with an Update package; settings stay the same.
+
+Unzip the package and run `install.cmd` (Setup) or `update.cmd` (Update). Run the program as administrator.
+
 ## Disclaimer
 
 - Use it only on **your own account** and on servers whose **administrator allows bot use**. Many servers forbid bots and ban for them.

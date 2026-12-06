@@ -6,6 +6,22 @@
 
 Project Natanz, `sro_client.exe` ile oyun sunucusu arasında yerel bir proxy olarak durur, oyun protokolünü çözer; pot, kasılma, eşya toplama, parti komutları, res ve akıllı rakip hedef alma gibi işleri otomatikleştirir. İstemci sürecine hiç dokunmaz.
 
+## İndir
+
+Son sürüm: **v2.2.4** — [sürüm sayfası](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.4) · [tüm sürümler](https://github.com/halillcam/ProjectNatanz/releases)
+
+| Sürüm | Sıfır kurulum | Mevcut kurulumu güncelle |
+|---|---|---|
+| **Full (Tam)** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_Full_Setup_v2.2.4.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_Full_Update_v2.2.4.zip) |
+| **NoTS** (Target Support'suz) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_NoTS_Setup_v2.2.4.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_NoTS_Update_v2.2.4.zip) |
+
+- **Full (Tam):** Tüm özellikler; **Target Support** (Akıllı Target Enemy tuşu) ve **Target Bot** (master tabanlı hedef alma) sayfaları dahil.
+- **NoTS:** Aynı bot, ama **Target Support ve Target Bot olmadan**: hedef alma sayfaları ve kısayol tuşu yok, GM radarındaki "Target Support'u durdur" seçeneği gizli. Geri kalan her şey (koruma, saldırı, toplama, parti CMD, otomatik res, uyarılar, sohbet…) birebir aynı.
+- **Setup:** İlk kurulum; `%LOCALAPPDATA%\ProjectNatanz` klasörüne kurar, masaüstüne kısayol koyar.
+- **Update:** Mevcut kurulumu bulur, yalnızca programı değiştirir; `settings.json` ve `profiles\` korunur. Update paketiyle Full ve NoTS arasında geçiş yapabilirsin; ayarların aynı kalır.
+
+Zip'i aç, `install.cmd` (Setup) veya `update.cmd` (Update) dosyasını çalıştır. Programı yönetici olarak çalıştır.
+
 ## Sorumluluk reddi
 
 - Yalnızca **kendi hesabında** ve **sunucu yöneticisinin bot kullanımına izin verdiği** sunucularda kullan. Birçok sunucuda bot yasaktır ve ban sebebidir.
