@@ -24,5 +24,9 @@ public sealed class TargetSupportSettings
     /// <summary>Target Support kısayol tuşu/kombinasyonu (ör. F1, Alt+Q, XButton1). Boşsa sürekli aktif.</summary>
     public string Hotkey { get; set; } = "";
     /// <summary>Kısayol çalışma modu: "Hold" (Basılı Tut), "Toggle" (Aç-Kapa), "Press" (Tek Basış).</summary>
-    public string HotkeyMode { get; set; } = "Hold";
+    public string HotkeyMode { get; set; } = "Press";
+    /// <summary>Kısayola basıldıktan sonra Master'ın hedefini almadan önceki rastgele gecikmenin alt sınırı (ms, 0 = anında).</summary>
+    public int KeyDelayMinMs { get; set; } = 0;
+    /// <summary>Kısayol gecikmesinin üst sınırı (ms).</summary>
+    public int KeyDelayMaxMs { get; set; } = 0;
 }

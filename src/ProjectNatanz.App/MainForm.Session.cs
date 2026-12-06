@@ -14,12 +14,17 @@ public sealed partial class MainForm
     /// <summary>Client "Oyundan Çık" istedi mi (0x7005 mod 1); bağlantı kopunca asılı client kapatılır.</summary>
     private volatile bool _exitRequested;
 
+    /// <summary>Client açılıyor (Media.pk2 yükleme + başlatma sürüyor).</summary>
+    private bool _clientLaunching;
+
     /// <summary>
     /// Yeni oturum başlatır: önceki proxy / yönlendirmeleri kapatır, yerel gateway + agent proxy'sini,
     /// isteğe bağlı portproxy ve hosts yönlendirmesini açar, ardından client'ı arka planda başlatır.
     /// </summary>
     private void StartBot()
     {
+        if (_clientLaunching || _clientWindow.IsClientRunning())
+            return;
         var login = _settings.Login;
         login.ClientPath = _clientPath.Text.Trim();
         if (!ValidateLoginSettings(login))
@@ -94,8 +99,17 @@ public sealed partial class MainForm
         {
             AgentPacketHandler = agentHandler.Handle,
             OwnerPid = () => _clientWindow.ClientPid,
+#if !NO_TARGET_SUPPORT
+            AgentClientInterceptor = _smartTarget.Interceptor,
+#endif
         };
         _proxy.Log += AppendLog;
+        if (login.LogPackets)
+        {
+            // Yalnızca istenen oturum için: dosya exe'nin yanındaki logs\ klasörüne yazılır, ID/şifre paketleri gizlenir.
+            _proxy.PacketLogger = new PacketLogger(Path.Combine(AppContext.BaseDirectory, "logs"));
+            AppendLog(L.F("log.packetLog", _proxy.PacketLogger.FilePath));
+        }
         _proxy.AgentConnected += () =>
         {
             _engine.OnAgentConnected();
@@ -194,8 +208,8 @@ public sealed partial class MainForm
     private void LaunchClientInBackground(LoginSettings login, string listenIp, int localGatewayPort)
     {
         SetConnectionStatus(L.T("conn.clientOpening"), Theme.Warning);
-        _startButton.Enabled = false;
-        _clientStartButton.Enabled = false;
+        _clientLaunching = true;
+        RefreshLaunchButtons();
         Task.Run(() =>
         {
             try
@@ -221,11 +235,19 @@ public sealed partial class MainForm
             {
                 RunOnUi(() =>
                 {
-                    _startButton.Enabled = true;
-                    _clientStartButton.Enabled = true;
+                    _clientLaunching = false;
+                    RefreshLaunchButtons();
                 });
             }
         });
+    }
+
+    /// <summary>Client açıkken veya açılırken başlatma butonları pasif (yanlışlıkla basınca oyundan atıyordu).</summary>
+    private void RefreshLaunchButtons()
+    {
+        bool canLaunch = !_clientLaunching && !_clientWindow.IsClientRunning();
+        _startButton.Enabled = canLaunch;
+        _clientStartButton.Enabled = canLaunch;
     }
 
     private void OnClientLaunched(int pid, LoginSettings login, int localGatewayPort)

@@ -22,6 +22,8 @@ public sealed class Entity
     public bool IsPlayer { get; set; }
     public bool IsMob { get; set; }
     public bool IsDead { get; set; }
+    /// <summary>Son ölüm anı (Environment.TickCount64), hiç ölmediyse 0.</summary>
+    public long DiedAtMs { get; set; }
     public byte Status { get; set; }
     public bool IsGmFlagged { get; set; }
     public Position Position { get; set; }
@@ -38,6 +40,25 @@ public sealed class Entity
     public uint OwnerUniqueId { get; set; }
     /// <summary>COS TypeId4 (2=At/Trade, 3=Saldırı, 4=Toplayıcı pet, 5=Guild).</summary>
     public byte CosType { get; set; }
+
+    /// <summary>Oyuncu PvP pelerini / event takımı: 0 = yok, 1 = kırmızı, 3 = mavi.</summary>
+    public byte PvpCape { get; set; }
+    /// <summary>Oyuncunun guild adı (job kıyafetliyse veya guild yoksa boş).</summary>
+    public string GuildName { get; set; } = "";
+    /// <summary>Karakter modeli Avrupa (CHAR_EU_*).</summary>
+    public bool IsEuropean { get; set; }
+    /// <summary>Elinde iki elli asa (wizard staff) var.</summary>
+    public bool HoldsStaff { get; set; }
+    /// <summary>Dirilme / event girişi dokunulmazlık koruması (0x30BF tip 04 değer 02 → 00).</summary>
+    public bool IsProtected { get; set; }
+    /// <summary>Korumanın başladığı an (Environment.TickCount64); bitiş paketi kaçarsa zaman aşımı için.</summary>
+    public long ProtectedSinceMs { get; set; }
+    /// <summary>Oyuncunun aktif buff'ları: token → skillId (0xB0BD / 0xB072). <see cref="GameState.BuffLock"/> ile kullanılır.</summary>
+    public Dictionary<uint, uint> Buffs { get; } = new();
+    /// <summary>Bilinen can yüzdesi; bilinmiyorsa null (öncelikte bu kriter atlanır).</summary>
+    public int? HpPercent { get; set; }
+
+    public bool IsEuWizard => IsEuropean && HoldsStaff;
 
     public bool IsUnique => IsMob && Rarity is 3 or 8;
     public bool IsGiant => IsMob && Rarity is 4 or 5 or 20;

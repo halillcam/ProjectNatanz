@@ -3,6 +3,7 @@ using ProjectNatanz.Core.Config;
 using ProjectNatanz.Core.Data;
 using ProjectNatanz.Core.Launch;
 using ProjectNatanz.Core.Modules;
+using ProjectNatanz.Core.Modules.Targeting;
 using ProjectNatanz.Core.Network;
 using ProjectNatanz.Core.Platform;
 using ProjectNatanz.Core.State;
@@ -29,6 +30,7 @@ public sealed partial class MainForm : Form
     private readonly AutoResController _autoRes;
 #if !NO_TARGET_SUPPORT
     private readonly TargetSupportController _targetSupport;
+    private readonly SmartTargetController _smartTarget;
 #endif
     private readonly AttackController _attack;
     private readonly PickupController _pickup;
@@ -73,6 +75,7 @@ public sealed partial class MainForm : Form
 
     public MainForm()
     {
+        DiagnosticsLog.Install(Path.Combine(AppContext.BaseDirectory, "logs"), DiagnosticsExtra);
         SuspendLayout();
         DoubleBuffered = true;
         Text = AppTitle;
@@ -100,6 +103,7 @@ public sealed partial class MainForm : Form
 #if !NO_TARGET_SUPPORT
         _targetSupport = new TargetSupportController(_game, _settings.TargetSupport, () => _proxy, AppendLog);
         _targetSupport.StatusChanged += s => RunOnUi(() => RefreshTargetSupportStatus(s));
+        _smartTarget = new SmartTargetController(_game, _settings.SmartTarget, CurrentRegionName, AppendLog);
 #endif
         _attack = new AttackController(_game, _settings.Attack, () => _proxy, AppendLog);
         _pickup = new PickupController(_game, _settings.Pickup, () => _proxy, AppendLog);
@@ -129,6 +133,7 @@ public sealed partial class MainForm : Form
         _engine.RegisterModule(_autoRes);
 #if !NO_TARGET_SUPPORT
         _engine.RegisterModule(_targetSupport);
+        _engine.RegisterModule(_smartTarget);
 #endif
         _engine.RegisterModule(_attack);
         _engine.RegisterModule(_pickup);
@@ -242,6 +247,14 @@ public sealed partial class MainForm : Form
         if (_isBotHidden && value)
             value = false;
         base.SetVisibleCore(value);
+    }
+
+    /// <summary>Sağlık satırına eklenen oyun durumu sayıları (teşhis).</summary>
+    private string DiagnosticsExtra()
+    {
+        int entities;
+        lock (_game.EntitiesLock) entities = _game.Entities.Count;
+        return $"| varlık {entities}, log {_logEntries.Count}, oyunda {_game.InGame}";
     }
 
     private void RunOnUi(Action action)

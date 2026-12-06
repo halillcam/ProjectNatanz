@@ -85,6 +85,13 @@ public sealed partial class MainForm
 #if !NO_TARGET_SUPPORT
         _targetNearbyList.SetItems(players);
         _partyList.SetItems(new object[] { "Exploits", "M3D3" });
+        _smartStatusLabel.Text = L.F("st.status", L.T("st.mode.Event"), L.T("st.teamRed"), 3, 2);
+        _smartCandidateList.SetItems(new object[]
+        {
+            L.F("st.candidate", "Kharundar", L.T("st.noBuff"), 3),
+            L.F("st.candidate", "Theoden", L.T("st.noBuff"), 17),
+            L.F("st.candidate", "Thoren", L.T("st.buffed"), 6),
+        });
 #endif
         _partyCmdList.SetItems(new object[] { "Exploits", "M3D3" });
         ResTargetFilter.Add("M3D3", _settings.PartyCommand);

@@ -30,6 +30,8 @@ public sealed class Character
     public uint SkillPoints { get; set; }
     /// <summary>Berserk (Hwan) dolum sayısı (0..5).</summary>
     public byte Berserk { get; set; }
+    /// <summary>Kendi PvP pelerinimiz / event takımımız (0x3013 offset 59): 0 = yok, 1 = kırmızı, 3 = mavi.</summary>
+    public byte PvpCape { get; set; }
     public bool IsAlive => Hp > 0;
     public bool HasBadStatus => BadStatus != 0;
 

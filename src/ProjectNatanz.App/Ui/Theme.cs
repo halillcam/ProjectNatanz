@@ -248,6 +248,7 @@ internal static class Glyphs
     public const string Robot = "";
     public const string Timer = "";
     public const string Person = "";
+    public const string Heart = "";
     public const string Star = "";
     public const string Coins = "";
     public const string Bolt = "";

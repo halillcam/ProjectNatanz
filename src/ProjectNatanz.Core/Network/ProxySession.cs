@@ -9,7 +9,7 @@ public enum PacketSource { Client, Server }
 /// Bir client bağlantısı ile gerçek sunucu bağlantısı arasındaki köprü.
 /// Client tarafında bot sunucu gibi (local), sunucu tarafında client gibi (remote) davranır.
 /// </summary>
-public sealed class ProxySession : IDisposable
+public sealed class ProxySession : IDisposable, IHeldPacketSink
 {
     private readonly TcpClient _client;
     private readonly TcpClient _server = new();
@@ -39,6 +39,12 @@ public sealed class ProxySession : IDisposable
 
     /// <summary>Her paket için (iletimden önce, değiştirilmeden) çağrılır. Kayıt için.</summary>
     public Action<ProxySession, PacketSource, Packet>? PacketObserver { get; set; }
+
+    /// <summary>Client → sunucu paketleri için tutma/değiştirme kancası (ör. Akıllı Target Enemy tuşu).</summary>
+    public IClientPacketInterceptor? ClientInterceptor { get; set; }
+
+    private bool _holding;
+    private readonly List<Packet> _queuedWhileHolding = new();
 
     public event Action<ProxySession>? Closed;
     public event Action<string>? Log;
@@ -146,12 +152,60 @@ public sealed class ProxySession : IDisposable
                         output = packet;
                     }
                     if (output != null)
-                        to.Send(output == packet ? packet.Rewind() : output);
+                    {
+                        output = output == packet ? packet.Rewind() : output;
+                        if (source == PacketSource.Client)
+                            ForwardClientPacket(output);
+                        else
+                            to.Send(output);
+                    }
                 }
                 Flush();
             }
         }
         _cts.Cancel();
+    }
+
+    /// <summary>Kilit altında çağrılır: tutma varsa sıraya alır, yoksa interceptor'a sorup iletir.</summary>
+    private void ForwardClientPacket(Packet packet)
+    {
+        if (_holding)
+        {
+            _queuedWhileHolding.Add(packet);
+            return;
+        }
+        Packet? output = packet;
+        var interceptor = ClientInterceptor;
+        if (interceptor != null)
+        {
+            try { output = interceptor.Intercept(this, packet); }
+            catch (Exception ex)
+            {
+                Log?.Invoke($"[{Name}] Client paket kancası hatası {packet}: {ex.Message}");
+                output = packet;
+            }
+        }
+        if (output == null)
+        {
+            _holding = true;
+            return;
+        }
+        _remote.Send(output.Rewind());
+    }
+
+    public void ReleaseHeld(Packet packet)
+    {
+        lock (_lock)
+        {
+            if (_closed || !_holding) return;
+            _holding = false;
+            _remote.Send(packet.Rewind());
+            var queued = _queuedWhileHolding.ToArray();
+            _queuedWhileHolding.Clear();
+            foreach (var p in queued)
+                ForwardClientPacket(p);
+            Flush();
+        }
     }
 
     private void Flush()

@@ -28,6 +28,8 @@ public sealed class AutoResController : IBotModule
     private volatile bool _awaitingResult;
     /// <summary>Res listesinde olmadığı için atlandığı loglanan ölü üyeler (her ölüm için tek log).</summary>
     private HashSet<uint> _skipLogged = new();
+    /// <summary>Son taramada menzildeki, res listesinde olmayan ölü üye sayısı.</summary>
+    private int _unlistedDeadInRange;
 
     public string Name => "Otomatik Res";
     /// <summary>Parti & CMD bölümünün parçası: Botu Başlat/Durdur'dan bağımsız, oyuna bağlıyken hep çalışır.</summary>
@@ -106,6 +108,10 @@ public sealed class AutoResController : IBotModule
 
             Entity? deadAlly = FindDeadPartyMemberInRange();
             if (deadAlly == null)
+                return;
+
+            // Grup Res menzildeki herkesi kaldırır: listede olmayan ölü varsa kullanılmaz.
+            if (resSkill.IsGroupRes && _unlistedDeadInRange > 0)
                 return;
 
             bool targeted = resSkill.RequiresTarget && !resSkill.IsGroupRes;
@@ -222,6 +228,7 @@ public sealed class AutoResController : IBotModule
             }
         }
 
+        _unlistedDeadInRange = skipped.Count;
         LogSkippedOncePerDeath(skipped);
         return found;
     }

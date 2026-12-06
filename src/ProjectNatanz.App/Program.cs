@@ -14,6 +14,14 @@ static class Program
         // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
 
+        // Dil, arayüz kurulmadan önce seçilir (metinler oluşturulurken okunur; Arapça RTL düzeni açar).
+        try { L.Apply(ProjectNatanz.Core.Config.BotSettings.Load("settings.json").Language); }
+        catch { L.Apply("tr"); }
+
+        // Arayüz thread'inde beklenmeyen hata bota zarar vermesin: kaydet, devam et.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => ProjectNatanz.Core.Platform.DiagnosticsLog.Error("Arayüz hatası", e.Exception);
+
         // Özel kontroller piksel ölçülerini DPI'a göre ölçekler; form oluşturulmadan önce ayarlanmalı.
         using (var g = Graphics.FromHwnd(IntPtr.Zero))
             Theme.InitScale((int)Math.Round(g.DpiX));

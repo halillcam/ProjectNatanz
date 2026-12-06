@@ -1,3 +1,4 @@
+using ProjectNatanz.Core.Platform;
 using System.Net;
 using System.Net.Sockets;
 using ProjectNatanz.App.Ui;
@@ -71,6 +72,16 @@ public sealed partial class MainForm
         var optCard = new NCard(L.T("conn.optionsCard"));
         optCard.Add(Check(L.T("conn.monitorPorts"), () => l.MonitorClientPorts, v => l.MonitorClientPorts = v).NoStretch());
         optCard.Add(Check(L.T("conn.autoClose"), () => l.AutoCloseClientOnExit, v => l.AutoCloseClientOnExit = v).NoStretch());
+        optCard.Add(Check(L.T("conn.logPackets"), () => l.LogPackets, v => l.LogPackets = v).NoStretch());
+        var noteBox = new NTextBox("", L.T("conn.noteHint"));
+        var noteBtn = new NButton(L.T("conn.addNote"), Glyphs.Add);
+        noteBtn.Click += (_, _) => AddPacketLogNote(noteBox);
+        noteBox.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { AddPacketLogNote(noteBox); e.SuppressKeyPress = true; } };
+        var noteRow = new NRow { EqualHeight = false, Spacing = Theme.Px(8) };
+        noteRow.Controls.Add(noteBox.Weight(1f, 200));
+        noteRow.Controls.Add(noteBtn);
+        optCard.Add(noteRow);
+        optCard.Add(BuildMarkKeyRow());
         optCard.Add(Hint(L.T("conn.optionsHint")));
 
         var startCard = new NCard();
@@ -142,5 +153,58 @@ public sealed partial class MainForm
         if (domain != null) _gatewayDomain.Text = domain;
         if (ip != null) _gatewayHost.Text = ip;
         if (port > 0 && _gatewayPortBox != null) _gatewayPortBox.Value = port;
+    }
+
+    /// <summary>Paket kaydı açıksa kutudaki notu kayda işaret olarak yazar.</summary>
+    private void AddPacketLogNote(NTextBox box)
+    {
+        string note = box.Text.Trim();
+        if (note.Length == 0) return;
+        var logger = _proxy?.PacketLogger;
+        if (logger == null)
+        {
+            AppendLog(L.T("log.packetNoteOff"));
+            return;
+        }
+        logger.Mark(note);
+        AppendLog(L.F("log.packetNote", note));
+        box.Text = "";
+    }
+
+    private readonly GlobalHotkeyMonitor _markKeyMonitor = new();
+    private string _markKeySpec = "";
+
+    /// <summary>
+    /// Kayıt işaret tuşu: oyundaki bir tuşun (ör. Target Enemy) basıldığı anı milisaniyesiyle paket kaydına işaretler.
+    /// Ayara kaydedilmez; yalnızca bu oturumda geçerlidir. Sadece seçilen tuş izlenir, başka tuşlar kaydedilmez.
+    /// </summary>
+    private Control BuildMarkKeyRow()
+    {
+        var box = new NHotkeyBox { Text = L.T("conn.markKeyNone") };
+        box.KeyCaptured += (_, e) =>
+        {
+            if (e.KeyCode is Keys.ControlKey or Keys.ShiftKey or Keys.Menu or Keys.LControlKey or Keys.RControlKey
+                or Keys.LShiftKey or Keys.RShiftKey or Keys.LMenu or Keys.RMenu)
+                return;
+            string spec = e.KeyCode == Keys.Escape ? "" : FormatMarkKey(e);
+            if (spec.Length > 0 && !GlobalHotkeyMonitor.TryParse(spec, out HotkeyBinding _)) return;
+            _markKeySpec = spec;
+            _markKeyMonitor.Configure(spec);
+            box.Text = spec.Length == 0 ? L.T("conn.markKeyNone") : spec;
+            if (spec.Length > 0) AppendLog(L.F("log.markKeySet", spec));
+        };
+        _markKeyMonitor.Pressed += () => _proxy?.PacketLogger?.Mark($"TUŞ BASILDI ({_markKeySpec})");
+        Disposed += (_, _) => _markKeyMonitor.Dispose();
+        return Field(L.T("conn.markKey"), box);
+    }
+
+    private static string FormatMarkKey(KeyEventArgs e)
+    {
+        var parts = new List<string>(4);
+        if (e.Control) parts.Add("Ctrl");
+        if (e.Alt) parts.Add("Alt");
+        if (e.Shift) parts.Add("Shift");
+        parts.Add(e.KeyCode is >= Keys.D0 and <= Keys.D9 ? ((char)('0' + (e.KeyCode - Keys.D0))).ToString() : e.KeyCode.ToString());
+        return string.Join("+", parts);
     }
 }

@@ -4,8 +4,8 @@ namespace ProjectNatanz.App;
 
 /// <summary>
 /// Yerelleştirme tablosu: tüm arayüz metinleri tek yerden gelir.
-/// Şimdilik yalnızca Türkçe (tr); İngilizce/Arapça için aynı anahtarlarla yeni sözlük eklenir ve
-/// <see cref="Language"/> değiştirilir. Eksik anahtar Türkçeye, o da yoksa anahtarın kendisine düşer.
+/// Türkçe (tr), İngilizce (en) ve Arapça (ar) sözlükleri aynı anahtarları kullanır; dil
+/// <see cref="Apply"/> ile açılışta seçilir. Eksik anahtar Türkçeye, o da yoksa anahtarın kendisine düşer.
 /// Log satırlarındaki [ALARM], [Uyarı], [AĞ DENETİMİ] gibi etiketler renk/filtre sınıflandırması için korunmalıdır.
 /// </summary>
 internal static class L
@@ -13,9 +13,20 @@ internal static class L
     private static readonly Dictionary<string, Dictionary<string, string>> Tables = new()
     {
         ["tr"] = Tr.Table,
+        ["en"] = En.Table,
+        ["ar"] = Ar.Table,
     };
 
-    public static string Language { get; set; } = "tr";
+    public static string Language { get; private set; } = "tr";
+
+    /// <summary>Dil kodu: tr / en / ar. Arapça sağdan sola (RTL) düzeni açar; arayüz kurulmadan önce çağrılmalıdır.</summary>
+    public static void Apply(string? code)
+    {
+        Language = code != null && Tables.ContainsKey(code) ? code : "tr";
+        Ui.Theme.Rtl = Language == "ar";
+    }
+
+    public static readonly string[] Codes = { "tr", "en", "ar" };
 
     public static string T(string key)
     {
@@ -35,7 +46,7 @@ internal static class Tr
         // ---- Uygulama ----
         ["app.title"] = "Project Natanz",
         ["app.tagline"] = "Silkroad Companion",
-        ["app.version"] = "v2.2.3",
+        ["app.version"] = "v2.2.4",
 
         // ---- Menü ----
         ["nav.dashboard"] = "Panel",
@@ -44,7 +55,9 @@ internal static class Tr
         ["nav.attack"] = "Kasılma & Saldırı",
         ["nav.pickup"] = "Toplama Filtresi",
         ["nav.party"] = "Parti & CMD",
-        ["nav.target"] = "Target Support",
+        ["nav.res"] = "Otomatik Res",
+        ["nav.target"] = "Target Bot",
+        ["nav.smartTarget"] = "Target Support",
         ["nav.chat"] = "Sohbet",
         ["nav.sounds"] = "Ses & Uyarılar",
         ["nav.extra"] = "Ekstra",
@@ -157,6 +170,7 @@ internal static class Tr
         ["conn.optionsCard"] = "Seçenekler",
         ["conn.monitorPorts"] = "İsteğe bağlı port izleme (SYN/TCP)",
         ["conn.autoClose"] = "Oyundan çıkınca takılı kalan client'ı otomatik kapat",
+        ["conn.logPackets"] = "Paket kaydı al (Client Başlat'ta başlar)",
         ["conn.optionsHint"] = "Port izleme yalnızca bağlantı sorunlarını teşhis etmek içindir; normal kullanımda kapalı kalabilir.",
         ["conn.login"] = "Giriş Yap (Client Başlat)",
 
@@ -232,7 +246,7 @@ internal static class Tr
         ["atk.tabBuff"] = "Buff Skilleri",
         ["atk.tabAttackCount"] = "{0} ({1})",
         ["atk.skillsEmpty"] = "Oyuna girince karakterin skilleri listelenir",
-        ["atk.skillsHint"] = "Çift tık: skili kullan / bırak. Res skilleri burada listelenmez; Parti & CMD > Otomatik Res'ten seçilir.",
+        ["atk.skillsHint"] = "Çift tık: skili kullan / bırak. Res skilleri burada listelenmez; Otomatik Res sayfasından seçilir.",
         ["atk.zerkCard"] = "Berserk (Zerk) Kuralları",
         ["atk.zerkCardSub"] = "Zerk dolunca hangi hedeflerde kullanılsın",
         ["atk.zerkGeneral"] = "Genel Mob",
@@ -282,7 +296,7 @@ internal static class Tr
 
         // ---- Parti & CMD ----
         ["party.title"] = "Parti & CMD",
-        ["party.subtitle"] = "Sohbetten komut alma (CMD), komutanlar, takip ve otomatik Res.",
+        ["party.subtitle"] = "Sohbetten komut alma (CMD), komutanlar ve takip.",
         ["party.cmdCard"] = "Parti & Sohbet Komutları (CMD)",
         ["party.cmdCardSub"] = "Genel, PM, Parti ve Guild sohbetinden",
         ["party.cmdEnabled"] = "CMD aktif",
@@ -301,13 +315,15 @@ internal static class Tr
         ["party.trace"] = "Peşine Takıl (Trace)",
         ["party.stopTrace"] = "Takibi Bırak",
         ["party.traceHint"] = "Listeden ya da Nick kutusundan bir oyuncu seçin.",
+        ["res.title"] = "Otomatik Res",
+        ["res.subtitle"] = "Force / Cleric: yalnızca işaretlediğin parti üyelerini canlandırır.",
         ["party.resCard"] = "Otomatik Res",
         ["party.resCardSub"] = "Force / Cleric — bot aktifken parti üyelerini canlandırır",
         ["party.resEnabled"] = "Otomatik Res aktif",
         ["party.resSkill"] = "Res skili",
         ["party.resRange"] = "Menzil",
         ["party.resTargets"] = "Parti Üyeleri — reslenecekleri işaretle",
-        ["party.resModeAll"] = "Kimse işaretli değil: partideki HERKES reslenir.",
+        ["party.resModeAll"] = "Kimse işaretli değil: hiç kimse reslenmez.",
         ["party.resModeListed"] = "Sadece işaretli {0} üye reslenir; işaretsizler bu bot tarafından reslenmez.",
         ["party.resTagYes"] = "reslenir",
         ["party.resTagNo"] = "reslenmez",
@@ -315,7 +331,7 @@ internal static class Tr
         ["party.resAdd"] = "Listeye ekle",
         ["party.resRemove"] = "Listeden çıkar",
         ["party.notInParty"] = "(partide değil)",
-        ["party.resTargetsHint"] = "Listede tüm parti üyeleri görünür; yalnızca yeşil (işaretli) olanlar reslenir. Çift tık veya butonlar: işaretle / kaldır.",
+        ["party.resTargetsHint"] = "Listede tüm parti üyeleri görünür; yalnızca yeşil (işaretli) olanlar reslenir, işaretsizler asla reslenmez. Çift tık veya butonlar: işaretle / kaldır.",
         ["party.resHint"] = "Tekli Res (Godly / Soul / Ghost Rebirth Art) 15 m menzillidir; bot gerekirse ölen üyeye yaklaşıp kaldırır.",
         ["party.resLearned"] = "{0}",
         ["party.resAuto"] = "Otomatik (açık en iyi Res skili)",
@@ -323,10 +339,36 @@ internal static class Tr
         ["party.resWaiting"] = "Oyuna girince karakterin açık Res skilleri listelenir",
 
         // ---- Target Support ----
-        ["ts.title"] = "Target Support",
+        ["st.title"] = "Target Support",
+        ["st.subtitle"] = "Akıllı rakip seçimi: rakip, korumada olmayan, Bless'siz önce, sonra en yakın.",
+        ["st.keyCard"] = "Akıllı Target Enemy Tuşu",
+        ["st.keyEnabled"] = "Akıllı tuş aktif",
+        ["st.key"] = "Target Enemy tuşu (oyundakiyle aynı)",
+        ["st.range"] = "Menzil",
+        ["st.hold"] = "Paket bekleme",
+        ["st.keyHint"] = "Oyundaki Target Enemy tuşuna basınca seçilen hedef, en iyi adayla değiştirilir. Fareyle seçim değiştirilmez. Mevcut hedef aynı öncelikteyse korunur. Esc = tuşu temizle.",
+        ["st.ruleCard"] = "Rakip Tanımı & Buff Kuralı",
+        ["st.enemyMode"] = "Rakip tanımı",
+        ["st.mode.Auto"] = "Otomatik",
+        ["st.mode.Ftw"] = "FTW (guild dışı)",
+        ["st.mode.Event"] = "Event (takım rengi)",
+        ["st.mode.General"] = "Genel (parti dışı)",
+        ["st.guild"] = "Kendi guild adım (FTW)",
+        ["st.guildPlaceholder"] = "Guild adı",
+        ["st.ruleHint"] = "Otomatik: event pelerinin varsa takım rengine, kale bölgesindeysen guild'e, diğer yerlerde partiye göre. Dirilme koruması (dokunulmazlık) bitene kadar hedef alınmaz. FTW'de herkes seçilebilir, Bless'sizler önce gelir. Diğer eventlerde yalnızca Bless'i ve Earth Fence'i olmayanlar seçilir; yoksa seçim sende kalır. Fareyle seçtiğin rakip ölene veya menzilden çıkana kadar korunur.",
+        ["st.liveCard"] = "Canlı Adaylar",
+        ["st.status"] = "Mod: {0} · Takımım: {1} · Menzilde {2} rakip, {3} buff'sız",
+        ["st.candidate"] = "{0}  ·  {1}  ·  {2} m",
+        ["st.noBuff"] = "buff'sız",
+        ["st.buffed"] = "buff'lı",
+        ["st.noCandidates"] = "Menzilde uygun rakip yok",
+        ["st.teamRed"] = "Kırmızı",
+        ["st.teamBlue"] = "Mavi",
+        ["st.teamNone"] = "yok",
+        ["ts.title"] = "Target Bot",
         ["ts.subtitle"] = "Master'ın hedefini anında otomatik alma, menzil ve kısayol tuşu.",
         ["ts.settingsCard"] = "Hedefleme, Menzil & Kısayol",
-        ["ts.enabled"] = "Target Support aktif",
+        ["ts.enabled"] = "Target Bot aktif",
         ["ts.playersOnly"] = "Sadece oyuncu hedeflerini al (mob yoksay)",
         ["ts.returnPrimary"] = "1. Master canlanınca ona geri dön",
         ["ts.range"] = "Menzil",
@@ -335,11 +377,13 @@ internal static class Tr
         ["ts.hotkey"] = "Kısayol tuşu",
         ["ts.mode"] = "Mod",
         ["ts.clearKey"] = "Tuşu Temizle",
-        ["ts.hotkeyHint"] = "Kutuya tıklayıp tuşa (veya fare yan tuşuna) basın. Esc tuşu kısayolu kaldırır.",
+        ["ts.hotkeyHint"] = "Kutuya tıklayıp tuşa (veya fare yan tuşuna) basın. Esc tuşu kısayolu kaldırır. Press modunda tuşa basınca Master'ın son hedefi alınır; gecikme 0 ise anında, değilse en az–en çok arasında rastgele bir süre sonra.",
         ["ts.clickToAssign"] = "Tuş atamak için tıkla",
         ["ts.modeHold"] = "Basılı tut (Hold)",
         ["ts.modeToggle"] = "Aç / kapa (Toggle)",
-        ["ts.modePress"] = "Tek basışta kilitle (Press)",
+        ["ts.modePress"] = "Tuşa basınca Master'ın hedefini al (Press)",
+        ["ts.delayMin"] = "Tuş gecikmesi: en az",
+        ["ts.delayMax"] = "Tuş gecikmesi: en çok",
         ["ts.masterCard"] = "1. ve 2. (Yedek) Master & Canlı Durum",
         ["ts.partyMembers"] = "Parti Üyeleri",
         ["ts.manualNick"] = "Nick yazın",
@@ -417,7 +461,8 @@ internal static class Tr
         ["set.title"] = "Ayarlar & Hakkında",
         ["set.subtitle"] = "Dil, arayüz tercihleri, ayar dosyaları ve sürüm bilgisi.",
         ["set.langCard"] = "Dil",
-        ["set.langHint"] = "İngilizce ve Arapça çeviriler sonraki sürümde eklenecek.",
+        ["set.langHint"] = "Dil değişikliği uygulama yeniden başlatılınca geçerli olur.",
+        ["dlg.langRestart"] = "Dil değişti. Uygulama şimdi yeniden başlatılsın mı?",
         ["set.uiCard"] = "Arayüz",
         ["set.collapseSidebar"] = "Sol menüyü daralt (yalnızca ikonlar)",
         ["set.uiHint"] = "Menü başlığındaki ok düğmesiyle de daraltıp genişletebilirsiniz.",
@@ -450,6 +495,14 @@ internal static class Tr
         ["log.settingsSaved"] = "Ayarlar kaydedildi: {0}",
         ["log.settingsSaveFailed"] = "Ayarlar kaydedilemedi: {0}",
         ["log.mediaMissing"] = "Media.pk2 bulunamadı ({0}); envanter eşyaları ayrıştırılamayacak.",
+        ["log.packetLog"] = "Paket kaydı açık: {0}",
+        ["log.packetNote"] = "Kayda not eklendi: {0}",
+        ["log.packetNoteOff"] = "Paket kaydı açık değil; önce kutuyu işaretleyip Client Başlat'a basın.",
+        ["conn.noteHint"] = "Kayda not (ör. takım mavi)",
+        ["conn.addNote"] = "Kayda Not Ekle",
+        ["conn.markKey"] = "İşaret tuşu (basınca kayda TUŞ BASILDI yazar)",
+        ["conn.markKeyNone"] = "(Tuş atamak için tıkla, Esc = temizle)",
+        ["log.markKeySet"] = "Kayıt işaret tuşu: {0}",
         ["log.gwFilled"] = "Client'tan gateway bilgisi alındı: {0} → IP {1}, Port {2}",
         ["log.gwReadFailed"] = "Client'ın gateway bilgisi okunamadı: {0}",
         ["log.gwDnsFailed"] = "Gateway alan adı IP'ye çözümlenemedi ({0}); Gateway IP elle girilmeli.",

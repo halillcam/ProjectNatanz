@@ -101,7 +101,11 @@ public sealed partial class AgentPacketHandler
         }
     }
 
-    /// <summary>0x30BF: Varlık durum değişikliği. stateType=0x00 -> LifeState (1=Canlı, 2=Ölü), stateType=0x04 -> Status (4/5=GM).</summary>
+    /// <summary>
+    /// 0x30BF: Varlık durum değişikliği [uid][tip][değer].
+    /// tip 0x00 → LifeState (1 = canlı, 2 = ölü); tip 0x04 → Status: 2 = dokunulmazlık koruması başladı,
+    /// 0 = koruma bitti, 4/5 = GM (Invincible / Invisible).
+    /// </summary>
     private void HandleEntityState(Packet packet)
     {
         if (packet.Remaining < 6) return;
@@ -109,39 +113,77 @@ public sealed partial class AgentPacketHandler
         byte stateType = packet.ReadByte();
         byte stateValue = packet.ReadByte();
 
-        Entity? updated = null;
-        if (stateType == 0x00) // LifeState
+        Entity? updated;
+        lock (_game.EntitiesLock)
         {
-            bool isDead = stateValue == 2;
-            lock (_game.EntitiesLock)
+            if (!_game.Entities.TryGetValue(uid, out var entity)) return;
+            updated = stateType switch
             {
-                if (_game.Entities.TryGetValue(uid, out var entity) && entity.IsDead != isDead)
-                {
-                    entity.IsDead = isDead;
-                    updated = entity;
-                    if (isDead) CountKill(entity);
-                }
-            }
-        }
-        else if (stateType == 0x04) // Status (4 = GM Invincible, 5 = GM Invisible)
-        {
-            lock (_game.EntitiesLock)
-            {
-                if (_game.Entities.TryGetValue(uid, out var entity))
-                {
-                    entity.Status = stateValue;
-                    if (stateValue is 4 or 5)
-                    {
-                        entity.IsGmFlagged = true;
-                        updated = entity;
-                    }
-                }
-            }
+                0x00 => ApplyLifeState(entity, stateValue),
+                0x04 => ApplyStatus(entity, stateValue),
+                _ => null,
+            };
         }
 
         if (updated != null)
             _game.RaiseEntityStateChanged(updated);
     }
+
+    private Entity? ApplyLifeState(Entity entity, byte value)
+    {
+        bool isDead = value == 2;
+        if (entity.IsDead == isDead) return null;
+        entity.IsDead = isDead;
+        if (isDead)
+        {
+            entity.IsProtected = false;
+            entity.DiedAtMs = Environment.TickCount64;
+            CountKill(entity);
+        }
+        return entity;
+    }
+
+    private static Entity? ApplyStatus(Entity entity, byte value)
+    {
+        entity.Status = value;
+        switch (value)
+        {
+            case StatusProtected:
+                entity.IsProtected = true;
+                entity.ProtectedSinceMs = Environment.TickCount64;
+                return entity;
+            case StatusNormal:
+                if (!entity.IsProtected) return null;
+                entity.IsProtected = false;
+                return entity;
+            case 4 or 5:
+                entity.IsGmFlagged = true;
+                return entity;
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>0xB516: Oyuncunun (veya bizim) PvP pelerini / event takımı değişti [result=1][uid][cape].</summary>
+    private void HandlePvpCape(Packet packet)
+    {
+        if (packet.Remaining < 6 || packet.ReadByte() != 1) return;
+        uint uid = packet.ReadUInt();
+        byte cape = packet.ReadByte();
+        if (uid == _game.Me.UniqueId)
+        {
+            _game.Me.PvpCape = cape;
+            return;
+        }
+        lock (_game.EntitiesLock)
+        {
+            if (_game.Entities.TryGetValue(uid, out var entity))
+                entity.PvpCape = cape;
+        }
+    }
+
+    private const byte StatusNormal = 0;
+    private const byte StatusProtected = 2;
 
     /// <summary>0xB045: Hedef seçme yanıtı (result=1 -> CurrentTargetId güncelle).</summary>
     private void HandleSelectObjectResponse(Packet packet)

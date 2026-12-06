@@ -81,6 +81,37 @@ public sealed class GameState
             return ActiveBuffs.ContainsValue(skillId);
     }
 
+    /// <summary>Başka bir oyuncuya buff eklendi (0xB0BD). Görünmeyen varlık yoksayılır.</summary>
+    public void AddPlayerBuff(uint uid, uint token, uint skillId)
+    {
+        Entity? e;
+        lock (EntitiesLock) Entities.TryGetValue(uid, out e);
+        if (e == null) return;
+        lock (BuffLock) e.Buffs[token] = skillId;
+    }
+
+    /// <summary>Token'ı taşıyan görünür oyuncudan buff'ı kaldırır (0xB072). Kilit sırası: EntitiesLock → BuffLock.</summary>
+    public void RemovePlayerBuff(uint token)
+    {
+        lock (EntitiesLock)
+        lock (BuffLock)
+        {
+            foreach (var e in Entities.Values)
+                if (e.IsPlayer && e.Buffs.Remove(token)) return;
+        }
+    }
+
+    /// <summary>Oyuncuda verilen skill ailesinden herhangi bir buff var mı.</summary>
+    public bool PlayerHasBuff(Entity e, Func<uint, bool> isSkill)
+    {
+        lock (BuffLock)
+        {
+            foreach (uint skillId in e.Buffs.Values)
+                if (isSkill(skillId)) return true;
+        }
+        return false;
+    }
+
     public List<Entity> GetEntitiesSnapshot(Func<Entity, bool>? filter = null)
     {
         lock (EntitiesLock)

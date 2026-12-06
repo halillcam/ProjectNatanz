@@ -13,7 +13,7 @@
     <Product>Project Natanz</Product>
     <AssemblyTitle>Project Natanz</AssemblyTitle>
     <FileDescription>Project Natanz</FileDescription>
-    <Version>2.2.3</Version>
+    <Version>2.2.4</Version>
     <Company>Project Natanz</Company>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
@@ -28,6 +28,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(Edition)' == 'NoTargetSupport'">
+    <Compile Remove="Pages\MainForm.TargetBotPage.cs" />
     <Compile Remove="Pages\MainForm.TargetSupportPage.cs" />
   </ItemGroup>
 

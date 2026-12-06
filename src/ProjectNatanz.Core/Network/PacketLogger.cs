@@ -13,6 +13,7 @@ public sealed class PacketLogger : IDisposable
 
     private readonly StreamWriter _writer;
     private readonly object _lock = new();
+    private readonly System.Diagnostics.Stopwatch _elapsed = System.Diagnostics.Stopwatch.StartNew();
 
     public string FilePath { get; }
 
@@ -27,7 +28,7 @@ public sealed class PacketLogger : IDisposable
     {
         string direction = source == PacketSource.Client ? "C->S" : "S->C";
         var sb = new StringBuilder();
-        sb.Append($"[{DateTime.Now:HH:mm:ss.fff}] {sessionName} {direction} 0x{packet.Opcode:X4} len={packet.Length}");
+        sb.Append($"[{Stamp()}] {sessionName} {direction} 0x{packet.Opcode:X4} len={packet.Length}");
         if (packet.Encrypted) sb.Append(" enc");
         if (packet.Massive) sb.Append(" massive");
 
@@ -45,6 +46,21 @@ public sealed class PacketLogger : IDisposable
 
         lock (_lock)
             _writer.WriteLine(sb.ToString());
+    }
+
+    /// <summary>Kullanıcının yazdığı notu (ör. "event'e girildi, takım mavi") paketlerin arasına işaret olarak ekler.</summary>
+    public void Mark(string note)
+    {
+        if (string.IsNullOrWhiteSpace(note)) return;
+        lock (_lock)
+            _writer.WriteLine($"========== [{Stamp()}] NOT: {note.Trim()} ==========\n");
+    }
+
+    /// <summary>Saat + kayıt başlangıcından beri geçen süre (ör. "20:31:05.123 +01:30").</summary>
+    private string Stamp()
+    {
+        var t = _elapsed.Elapsed;
+        return $"{DateTime.Now:HH:mm:ss.fff} +{(int)t.TotalMinutes:00}:{t.Seconds:00}";
     }
 
     private static void AppendHex(StringBuilder sb, byte[] data)

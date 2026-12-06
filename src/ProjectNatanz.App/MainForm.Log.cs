@@ -28,7 +28,9 @@ public sealed partial class MainForm
         if (message.StartsWith("[AĞ DENETİMİ]", StringComparison.Ordinal)) return LogKind.NetAudit;
         if (message.Contains("[ALARM]", StringComparison.OrdinalIgnoreCase)) return LogKind.Alarm;
         if (message.Contains("[Uyarı]", StringComparison.OrdinalIgnoreCase) ||
-            message.StartsWith("Uyarı:", StringComparison.OrdinalIgnoreCase)) return LogKind.Warning;
+            message.StartsWith("Uyarı:", StringComparison.OrdinalIgnoreCase) ||
+            message.StartsWith("Warning:", StringComparison.OrdinalIgnoreCase) ||
+            message.StartsWith("تنبيه:", StringComparison.Ordinal)) return LogKind.Warning;
         if (message.Contains("Proxy", StringComparison.OrdinalIgnoreCase) ||
             message.StartsWith("[Port", StringComparison.OrdinalIgnoreCase) ||
             message.StartsWith("hosts", StringComparison.OrdinalIgnoreCase) ||

@@ -7,6 +7,7 @@ public sealed partial class MainForm
 {
     private void OnUiTimer()
     {
+        RefreshLaunchButtons();
         // Gizliyken arayüz listeleri yenilenmez (pencere asla kendiliğinden açılmaz); gösterilince kirli bayraklar işlenir.
         if (_isBotHidden || !Visible) return;
 
@@ -16,6 +17,9 @@ public sealed partial class MainForm
             _entitiesDirty = false;
             RefreshNearbyPlayers();
             RefreshNearbyMobs();
+#if !NO_TARGET_SUPPORT
+            RefreshSmartTargetLive();
+#endif
         }
         if (_inventoryDirty)
         {

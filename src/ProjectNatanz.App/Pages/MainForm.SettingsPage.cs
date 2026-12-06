@@ -15,8 +15,7 @@ public sealed partial class MainForm
 
         var langCard = new NCard(L.T("set.langCard"));
         var lang = new NSegmented(new[] { "Türkçe", "English", "العربية" }, new[] { Theme.PrimaryContainer, Theme.PrimaryContainer, Theme.PrimaryContainer });
-        lang.DisabledOptions.Add(1);
-        lang.DisabledOptions.Add(2);
+        BindLanguageSelector(lang);
         langCard.Add(lang.NoStretch());
         langCard.Add(Hint(L.T("set.langHint")));
 

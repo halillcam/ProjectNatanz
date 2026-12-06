@@ -43,6 +43,9 @@ public sealed partial class AgentPacketHandler
         ParseCharData(bytes);
     }
 
+    /// <summary>0x3013 karakter verisinde kendi PvP pelerini / event takım baytının konumu.</summary>
+    private const int CharDataPvpCapeOffset = 59;
+
     private void ParseCharData(byte[] data)
     {
         if (data.Length < 50) return;
@@ -70,6 +73,7 @@ public sealed partial class AgentPacketHandler
         me.Gold = gold;
         me.SkillPoints = sp;
         me.Berserk = hwan;
+        me.PvpCape = data.Length > CharDataPvpCapeOffset ? data[CharDataPvpCapeOffset] : (byte)0;
         me.BadStatus = 0;
         me.Position = default;
         _game.InGame = true;

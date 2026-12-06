@@ -37,6 +37,9 @@ public sealed class BotProxy : IDisposable
     /// <summary>Agent paketleri (oyun içi) için işleyici. Dönüş kuralı <see cref="ProxySession.PacketHandler"/> ile aynı.</summary>
     public Func<ProxySession, PacketSource, Packet, Packet?>? AgentPacketHandler { get; set; }
 
+    /// <summary>Agent client → sunucu paketleri için tutma/değiştirme kancası.</summary>
+    public IClientPacketInterceptor? AgentClientInterceptor { get; set; }
+
     /// <summary>
     /// Botun başlattığı client'ın PID'i (0 = bilinmiyor). Başka süreçlerden gelen bağlantılar bota bağlanmaz,
     /// gerçek sunucuya işlenmeden aktarılır (aynı anda açık ikinci bot / oyun client'ı çalışmaya devam eder).
@@ -129,6 +132,7 @@ public sealed class BotProxy : IDisposable
             {
                 PacketHandler = (s, src, p) => AgentPacketHandler?.Invoke(s, src, p) ?? p,
                 PacketObserver = (s, src, p) => PacketLogger?.Log(s.Name, src, p),
+                ClientInterceptor = AgentClientInterceptor,
             };
             session.Log += m => Log?.Invoke(m);
             session.Closed += _ =>

@@ -179,6 +179,10 @@ public sealed partial class AgentPacketHandler
                 HandleBuffEnd(packet);
                 break;
 
+            case ServerPvpCape:
+                HandlePvpCape(packet);
+                break;
+
             case ServerEntitySpeed:
                 HandleEntitySpeed(packet);
                 break;

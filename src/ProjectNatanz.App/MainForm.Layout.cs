@@ -15,8 +15,10 @@ public sealed partial class MainForm
             (new(Glyphs.Attack, L.T("nav.attack")), BuildAttackPage()),
             (new(Glyphs.Pickup, L.T("nav.pickup")), BuildPickupPage()),
             (new(Glyphs.Party, L.T("nav.party")), BuildPartyPage()),
+            (new(Glyphs.Heart, L.T("nav.res")), BuildResPage()),
 #if !NO_TARGET_SUPPORT
-            (new(Glyphs.Target, L.T("nav.target")), BuildTargetSupportPage()),
+            (new(Glyphs.Target, L.T("nav.target")), BuildTargetBotPage()),
+            (new(Glyphs.Target, L.T("nav.smartTarget")), BuildSmartTargetPage()),
 #endif
             (new(Glyphs.Chat, L.T("nav.chat")), BuildChatPage()),
             (new(Glyphs.Alert, L.T("nav.sounds")), BuildSoundPage()),
@@ -39,9 +41,7 @@ public sealed partial class MainForm
         _sidebar.Width = NSidebar.ExpandedWidth;
         _sidebar.CollapseTooltip = L.T("nav.collapse");
         _sidebar.ExpandTooltip = L.T("nav.expand");
-        _sidebar.Language.SelectedIndex = 0;
-        _sidebar.Language.DisabledOptions.Add(1);
-        _sidebar.Language.DisabledOptions.Add(2);
+        BindLanguageSelector(_sidebar.Language);
         _sidebar.SelectedIndexChanged += (_, _) => ShowPage(_sidebar.SelectedIndex);
         _sidebar.CollapsedChanged += (_, _) => _sidebarCollapsedToggle?.Invoke();
 

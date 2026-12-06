@@ -10,10 +10,14 @@ public sealed class BotSettings
     public GmRadarSettings GmRadar { get; set; } = new();
     public PartyCommandSettings PartyCommand { get; set; } = new();
     public TargetSupportSettings TargetSupport { get; set; } = new();
+    public SmartTargetSettings SmartTarget { get; set; } = new();
     public AttackSettings Attack { get; set; } = new();
     public PickupSettings Pickup { get; set; } = new();
     public AlertSettings Alerts { get; set; } = new();
     public ExtraSettings Extra { get; set; } = new();
+
+    /// <summary>Arayüz dili (tr / en / ar). Uygulama geneli; karakter profillerine kopyalanmaz.</summary>
+    public string Language { get; set; } = "tr";
 
     /// <summary>
     /// Ayar şeması sürümü. Eski dosyalarda yoktur (0); <see cref="Load"/> tek seferlik geçişleri uygular.
@@ -111,6 +115,7 @@ public sealed class BotSettings
         SettingsCopier.CopyInto(source.PartyCommand, PartyCommand);
         PartyCommand.EnsureMigrated();
         SettingsCopier.CopyInto(source.TargetSupport, TargetSupport);
+        SettingsCopier.CopyInto(source.SmartTarget, SmartTarget);
         SettingsCopier.CopyInto(source.Attack, Attack);
         SettingsCopier.CopyInto(source.Pickup, Pickup);
         SettingsCopier.CopyInto(source.Alerts, Alerts);

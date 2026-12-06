@@ -3,7 +3,7 @@ namespace ProjectNatanz.Core.Config;
 /// <summary>Eşya toplama filtresi ve şehir/banka/tamir döngüsü.</summary>
 public sealed class PickupSettings
 {
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; } = false;
     public bool PickSealOfStar { get; set; } = true;
     public bool PickSealOfMoon { get; set; } = true;
     public bool PickSealOfSun { get; set; } = true;

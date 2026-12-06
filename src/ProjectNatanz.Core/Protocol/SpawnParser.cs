@@ -105,7 +105,8 @@ internal static class SpawnParser
         out Position position,
         out byte lifeState,
         out byte status,
-        out bool hasGmBuff)
+        out bool hasGmBuff,
+        Dictionary<uint, uint>? buffs = null)
     {
         uniqueId = 0;
         position = default;
@@ -165,7 +166,8 @@ internal static class SpawnParser
         {
             if (p.Remaining < 8) return false;
             uint skillId = p.ReadUInt();
-            p.ReadUInt(); // Duration / Token
+            uint token = p.ReadUInt();
+            if (buffs != null) buffs[token] = skillId;
             if (db.IsGmSkill(skillId))
                 hasGmBuff = true;
             if (db.HasCreatorBuffByte(skillId))
@@ -368,6 +370,7 @@ internal static class SpawnParser
         p.ReadByte(); // Scale
         p.ReadByte(); // HwanLevel
         byte pvpCape = p.ReadByte();
+        bool holdsStaff = false;
         p.ReadByte(); // AutoInvestExp
         p.ReadByte(); // InventorySize
         byte equipCount = p.ReadByte();
@@ -388,6 +391,8 @@ internal static class SpawnParser
                     // guild bilgisini gizler; PvP pelerini (pvpCape != 0) gizlemez.
                     if (item.TypeId3 == 7 && item.TypeId4 is 1 or 2 or 3)
                         wearingJobSuit = true;
+                    if (IsTwoHandStaff(item))
+                        holdsStaff = true;
                 }
             }
             else
@@ -429,7 +434,8 @@ internal static class SpawnParser
             }
         }
 
-        if (!TryReadBionicCommon(p, db, out uint uniqueId, out var pos, out byte lifeState, out byte status, out bool hasGmBuff))
+        var buffs = new Dictionary<uint, uint>();
+        if (!TryReadBionicCommon(p, db, out uint uniqueId, out var pos, out byte lifeState, out byte status, out bool hasGmBuff, buffs))
             return null;
 
         if (strictValidation)
@@ -449,6 +455,7 @@ internal static class SpawnParser
         if (strictValidation && !IsValidPlayerName(name))
             return null;
 
+        string guildName = "";
         // Kuyruk (aynı 0x3019 içinde birden fazla varlık varsa sonraki kayda hatasız geçmek için)
         if (p.Remaining >= 8)
         {
@@ -467,7 +474,7 @@ internal static class SpawnParser
             // her zaman tam olarak yazılır (GuildName + GuildId + GrantName + Crest/Union + 2 bayrak).
             if (!wearingJobSuit && p.Remaining >= 2)
             {
-                TrySkipAscii(p); // GuildName
+                guildName = TryReadAscii(p);
                 if (p.Remaining >= 20)
                 {
                     p.ReadUInt();    // GuildId
@@ -499,18 +506,40 @@ internal static class SpawnParser
 
         bool isGmFlagged = status is 4 or 5 || hasGmBuff;
 
-        return new Entity
+        var entity = new Entity
         {
             UniqueId = uniqueId,
             RefObjId = refObjId,
             Name = name,
             IsPlayer = true,
+            PvpCape = pvpCape,
+            GuildName = guildName,
+            HoldsStaff = holdsStaff,
+            IsEuropean = db.TryGetCharacter(refObjId, out var charObj) && IsEuropeanModel(charObj),
             Kind = EntityKind.Player,
             IsDead = lifeState == 2,
             Status = status,
             IsGmFlagged = isGmFlagged,
             Position = pos,
         };
+        foreach (var (token, skillId) in buffs)
+            entity.Buffs[token] = skillId;
+        return entity;
+    }
+
+    private static bool IsEuropeanModel(CharacterObjInfo obj) =>
+        obj.CodeName.StartsWith("CHAR_EU", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>İki elli asa (EU wizard): ITEM_EU_TSTAFF_*.</summary>
+    private static bool IsTwoHandStaff(ItemInfo item) =>
+        item.CodeName.Contains("_TSTAFF", StringComparison.OrdinalIgnoreCase);
+
+    private static string TryReadAscii(Packet p)
+    {
+        if (p.Remaining < 2) return "";
+        ushort len = p.ReadUShort();
+        if (len > 128 || p.Remaining < len) return "";
+        return System.Text.Encoding.ASCII.GetString(p.ReadBytes(len));
     }
 
     private static bool IsValidPlayerName(string name)

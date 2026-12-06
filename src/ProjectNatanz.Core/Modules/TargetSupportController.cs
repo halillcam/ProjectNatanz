@@ -40,6 +40,20 @@ public sealed class TargetSupportController : IBotModule
     private uint _lastMasterTargetUid;
     private long _lastMasterTargetTickMs;
     private uint _lastLockedTargetId;
+    private string _lastInvalidReason = "";
+    private readonly Dictionary<string, long> _dbgLast = new();
+
+    /// <summary>Test günlüğü: aynı anahtarlı mesaj 1 sn içinde tekrar yazılmaz.</summary>
+    private void Dbg(string key, string message)
+    {
+        long now = Environment.TickCount64;
+        lock (_dbgLast)
+        {
+            if (_dbgLast.TryGetValue(key, out long last) && now - last < 1000) return;
+            _dbgLast[key] = now;
+        }
+        _log?.Invoke($"[TargetBot-Test] {message}");
+    }
     private long _lastLockTickMs;
 
     /// <summary>Aynı hedef zaten seçiliyken her isabet paketinde 0x7045 tekrar gönderilmesin diye kısa tekrar penceresi.</summary>
@@ -154,20 +168,20 @@ public sealed class TargetSupportController : IBotModule
             }
             _log?.Invoke($"[TargetSupport] Kısayol ({keyText}) -> {(nowOn ? "AÇILDI" : "KAPATILDI")}.");
             if (nowOn)
-                TryLockLastKnownMasterTarget();
+                LockAfterKeyDelay();
             RefreshMasterState();
             return;
         }
 
         if (mode == "Press")
         {
-            TryLockLastKnownMasterTarget();
+            LockAfterKeyDelay();
             RefreshMasterState();
             return;
         }
 
-        // Hold modu: basıldığı anda Master'ın son hedefi varsa hemen kilitle.
-        TryLockLastKnownMasterTarget();
+        // Hold modu: basıldığı anda Master'ın son hedefi varsa kilitle.
+        LockAfterKeyDelay();
         RefreshMasterState();
     }
 
@@ -175,6 +189,24 @@ public sealed class TargetSupportController : IBotModule
     {
         if (NormalizedHotkeyMode() == "Hold")
             RefreshMasterState();
+    }
+
+    /// <summary>Tuşa basılınca Master'ın hedefini, ayarlı (rastgele min–max) gecikmeden sonra alır; 0 ise anında.</summary>
+    private void LockAfterKeyDelay()
+    {
+        int min = Math.Clamp(_settings.KeyDelayMinMs, 0, 2000);
+        int max = Math.Clamp(_settings.KeyDelayMaxMs, min, 2000);
+        int delay = max > min ? Random.Shared.Next(min, max + 1) : min;
+        if (delay <= 0)
+        {
+            TryLockLastKnownMasterTarget();
+            return;
+        }
+        _ = Task.Delay(delay).ContinueWith(_ =>
+        {
+            try { TryLockLastKnownMasterTarget(); }
+            catch (Exception ex) { _log?.Invoke($"[TargetSupport] Hata: {ex.Message}"); }
+        });
     }
 
     private void TryLockLastKnownMasterTarget()
@@ -193,11 +225,26 @@ public sealed class TargetSupportController : IBotModule
             ageMs = Environment.TickCount64 - _lastMasterTargetTickMs;
         }
 
-        if (targetUid == 0 || string.IsNullOrEmpty(masterName) || ageMs > 15_000)
+        if (string.IsNullOrEmpty(masterName))
+        {
+            Dbg("lock", "Alınamadı: Master seçilmedi veya görüş alanında değil.");
             return;
-
+        }
+        if (targetUid == 0)
+        {
+            Dbg("lock", $"Alınamadı: Master ({masterName}) henüz bir hedef almadı (saldırı/skill paketi görülmedi).");
+            return;
+        }
+        if (ageMs > 15_000)
+        {
+            Dbg("lock", $"Alınamadı: Master'ın son hedefi {ageMs / 1000} sn önce (15 sn sınırı).");
+            return;
+        }
         if (!IsValidTarget(targetUid, out _))
+        {
+            Dbg("lock", $"Alınamadı: Master'ın hedefi geçersiz — {_lastInvalidReason}.");
             return;
+        }
 
         lock (_lock)
             CommitTargetLockLocked(targetUid, masterName);
@@ -380,31 +427,43 @@ public sealed class TargetSupportController : IBotModule
         _game.CurrentTargetId == targetUid &&
         now - _lastLockTickMs < SameTargetResendMs;
 
+    private bool Invalid(string reason)
+    {
+        _lastInvalidReason = reason;
+        return false;
+    }
+
     private bool IsValidTarget(uint targetUid, out Entity? target)
     {
         target = null;
+        _lastInvalidReason = "";
         if (targetUid == _game.Me.UniqueId)
-            return false;
+            return Invalid("hedef kendi karakterin");
 
         target = _game.FindEntityById(targetUid);
         if (target == null)
-            return !_settings.PlayersOnly; // spawn listesinde yok (ör. uzak): türü doğrulanamaz, yalnızca "sadece oyuncu" kapalıyken alınır
+        {
+            if (_settings.PlayersOnly) return Invalid("hedef görüş listesinde yok ve 'sadece oyuncu' açık");
+            return true; // spawn listesinde yok (ör. uzak): türü doğrulanamaz, yalnızca "sadece oyuncu" kapalıyken alınır
+        }
         if (target.IsDead)
-            return false;
+            return Invalid($"{target.Name} ölü");
 
         if (target.IsPlayer && _game.IsPartyMember(target.Name))
-            return false;
+            return Invalid($"{target.Name} partide");
 
         if (_settings.PlayersOnly)
         {
-            if (!target.IsPlayer) return false;
+            if (!target.IsPlayer) return Invalid($"{target.Name} oyuncu değil, 'sadece oyuncu' açık");
         }
         else
         {
-            if (!target.IsPlayer && !target.IsMob) return false;
+            if (!target.IsPlayer && !target.IsMob) return Invalid($"{target.Name} oyuncu/mob değil");
         }
 
-        return TargetSupportRange.IsInRange(_settings, _game.Me.Position, target.Position);
+        if (!TargetSupportRange.IsInRange(_settings, _game.Me.Position, target.Position))
+            return Invalid($"{target.Name} menzil dışı ({_game.Me.Position.DistanceTo(target.Position):0} m > {_settings.MaxRangeMeters} m)");
+        return true;
     }
 
     private void CommitTargetLockLocked(uint targetUid, string masterName)

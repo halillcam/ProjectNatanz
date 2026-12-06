@@ -46,6 +46,8 @@ public static class AgentOpcodes
     public const ushort ServerStorageBegin = 0x3047;
     public const ushort ServerBuffAdd = 0xB0BD;
     public const ushort ServerBuffEnd = 0xB072;
+    /// <summary>PvP pelerini / event takımı değişti: [result=1][uid][cape].</summary>
+    public const ushort ServerPvpCape = 0xB516;
     public const ushort ServerStorageEnd = 0x3048;
     public const ushort ServerEntitySpeed = 0x30D0;
 }

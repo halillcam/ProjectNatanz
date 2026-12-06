@@ -85,7 +85,11 @@ public sealed partial class AgentPacketHandler
         uint target = packet.ReadUInt();
         uint skillId = packet.ReadUInt();
         uint token = packet.ReadUInt();
-        if (target != _game.Me.UniqueId) return;
+        if (target != _game.Me.UniqueId)
+        {
+            _game.AddPlayerBuff(target, token, skillId);
+            return;
+        }
         lock (_game.BuffLock)
             _game.ActiveBuffs[token] = skillId;
     }
@@ -96,7 +100,10 @@ public sealed partial class AgentPacketHandler
         if (packet.Remaining < 5) return;
         if (packet.ReadByte() != 1) return;
         uint token = packet.ReadUInt();
+        bool mine;
         lock (_game.BuffLock)
-            _game.ActiveBuffs.Remove(token);
+            mine = _game.ActiveBuffs.Remove(token);
+        if (!mine)
+            _game.RemovePlayerBuff(token);
     }
 }

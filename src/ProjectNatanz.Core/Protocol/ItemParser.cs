@@ -51,7 +51,8 @@ internal static class ItemParser
             {
                 p.ReadUInt();   // RefObjID
                 p.ReadAscii();  // Name
-                if (meta.TypeId3 == 2) p.ReadUInt(); // RentEndTime
+                // Toplayıcı / ability pet (TypeId3=1, TypeId4=2) ve TypeId3=2: kira bitiş süresi (sn).
+                if ((meta.TypeId3 == 1 && meta.TypeId4 == 2) || meta.TypeId3 == 2) p.ReadUInt(); // RentEndTime
                 p.ReadByte();   // Unk
             }
         }

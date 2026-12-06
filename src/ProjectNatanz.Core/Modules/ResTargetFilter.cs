@@ -11,7 +11,6 @@ public static class ResTargetFilter
     /// <summary>Bu bot <paramref name="name"/> adlı üyeyi resleyebilir mi?</summary>
     public static bool IsAssigned(string? name, PartyCommandSettings settings)
     {
-        if (settings.ResTargets.Count == 0) return true;
         return IsListed(name, settings);
     }
 

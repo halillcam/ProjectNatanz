@@ -24,7 +24,7 @@ Launch / Platform: işletim sistemi ile konuşan altyapı (hosts, portproxy, pkt
 | `Protocol/` | Opcode tablosu (`AgentOpcodes`), istemci paket üreticileri (`GamePackets`), sunucu paket ayrıştırıcıları: `AgentPacketHandler.*.cs` (CharData, Spawn, Party, Chat, Character, Combat, Inventory), `SpawnParser`, `ItemParser` |
 | `State/` | Oyun durumu: `GameState`, `Character`, `Entity`, `InventoryItem`, `PartyMember`, `Position`, `ChatMessage` |
 | `Data/` | Media.pk2 verisi: `ItemDatabase` (pk2 okuma, skilldata enc çözme), `ItemInfo`, `SkillInfo`, `CharacterObjInfo`, gömülü `skilldata_enc.key` |
-| `Modules/` | Bot modülleri (`IBotModule`): Koruma, Saldırı, Toplama, Şehir döngüsü, Parti CMD, Otomatik Res, Target Support, GM radarı, Ekstra; `BotEngine` |
+| `Modules/` | Bot modülleri (`IBotModule`): Koruma, Saldırı, Toplama, Şehir döngüsü, Parti CMD, Otomatik Res, Target Bot (`TargetSupportController`), Target Support (`Targeting/`), GM radarı, Ekstra; `BotEngine` |
 | `Config/` | `settings.json` / `profiles/*.json` POCO'ları (sınıf başına bir dosya; JSON şekli sabit) |
 | `Launch/` | Client başlatma, client penceresi, Fake Console yaması |
 | `Platform/` | hosts / portproxy yönlendirme, TCP port izleme (pktmon), harici bağlantı denetimi, global hotkey, uyarı sesi |
@@ -50,5 +50,6 @@ Launch / Platform: işletim sistemi ile konuşan altyapı (hosts, portproxy, pkt
 - Yeni bot özelliği → `Modules/` altında `IBotModule` uygulayan sınıf, `MainForm` kurucusunda `_engine.RegisterModule`.
 - Ayar sınıflarında özellik adları değiştirilmez (mevcut `settings.json` / profiller yüklenmeye devam etmeli).
 - Ortak derleme ayarları `Directory.Build.props` içindedir (Nullable, ImplicitUsings, TreatWarningsAsErrors); SDK `global.json` ile sabitlenir.
-- Sürüm anahtarı: `-p:Edition=NoTargetSupport` → `NO_TARGET_SUPPORT`; `Pages/MainForm.TargetSupportPage.cs` derlemeden çıkarılır, ilgili satırlar `#if !NO_TARGET_SUPPORT` içindedir.
+- Sürüm anahtarı: `-p:Edition=NoTargetSupport` → `NO_TARGET_SUPPORT`; `Pages/MainForm.TargetBotPage.cs` ve `Pages/MainForm.TargetSupportPage.cs` derlemeden çıkarılır, ilgili satırlar `#if !NO_TARGET_SUPPORT` içindedir.
+- Client → sunucu paketini tutma/değiştirme: `Network/IClientPacketInterceptor` (`ProxySession` tutma sürerken sonraki client paketlerini sırayla bekletir). Akıllı hedefleme `Modules/Targeting/` altındadır (`EnemyRules`, `TargetCandidateEngine`, `SmartTargetKeyInterceptor`, `SmartTargetController`).
 - Logo: `Ui/AppIcon.cs` gömülü `app.ico` karelerinden çizer (sidebar, Hakkında, form, tepsi, diyaloglar).
