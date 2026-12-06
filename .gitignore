@@ -13,3 +13,4 @@ dist/
 *.runtimeconfig.json
 *.etl
 .~lock.*#
+src/ProjectNatanz.Core/Data/skilldata_enc.key

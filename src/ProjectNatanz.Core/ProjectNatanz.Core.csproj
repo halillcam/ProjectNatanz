@@ -5,7 +5,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Data\skilldata_enc.key" LogicalName="skilldata_enc.key" />
+    <!-- Anahtar depoda yok (oyun verisinden türetilir). Dosya varsa gömülür; yoksa şifreli skilldata_*enc.txt atlanır. -->
+    <EmbeddedResource Include="Data\skilldata_enc.key" LogicalName="skilldata_enc.key" Condition="Exists('Data\skilldata_enc.key')" />
   </ItemGroup>
 
 </Project>
