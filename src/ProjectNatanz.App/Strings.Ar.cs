@@ -392,6 +392,9 @@ internal static class Ar
         ["set.aboutCard"] = "حول",
         ["set.aboutTagline"] = "مساعد قائم على الوكيل (Proxy) للعبة Silkroad Online",
         ["set.aboutText"] = "يعمل بنمط العميل ← وكيل البوابة/الوكيل المحلي ← الخادم. يشمل وحدات الحماية والتدريب والجمع وأوامر الحفلة و Target Support والدردشة والتنبيهات.",
+        ["set.links"] = "الروابط",
+        ["set.linkCopied"] = "تم نسخ اسم المستخدم",
+        ["set.linkOpenFailed"] = "تعذر فتح الرابط: {0}",
 
         // ---- رسائل السجل ----
         ["log.townNotConnected"] = "[Şehir] غير متصل باللعبة.",

@@ -388,6 +388,9 @@ internal static class En
         ["set.aboutCard"] = "About",
         ["set.aboutTagline"] = "Proxy-based helper for Silkroad Online",
         ["set.aboutText"] = "Works as client → local gateway/agent proxy → server. Includes protection, training, pickup, party commands, Target Support, chat and alert modules.",
+        ["set.links"] = "Links",
+        ["set.linkCopied"] = "Username copied",
+        ["set.linkOpenFailed"] = "Could not open link: {0}",
 
         // ---- Log messages ----
         ["log.townNotConnected"] = "[Şehir] Not connected to the game.",

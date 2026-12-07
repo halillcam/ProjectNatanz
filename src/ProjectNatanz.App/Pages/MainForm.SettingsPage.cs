@@ -56,6 +56,14 @@ public sealed partial class MainForm
             new NPill(Environment.Is64BitProcess ? "x64" : "x86", Theme.OnSurfaceVariant),
             new NPill("vSRO 1.188", Theme.Primary)));
 
+        aboutCard.Add(Lbl(L.T("set.links")));
+        var gh = new NSocialLink("github", "GitHub", "github.com/halillcam") { Url = "https://github.com/halillcam" };
+        var yt = new NSocialLink("youtube", "YouTube", "youtube.com/@natanzvideos") { Url = "https://www.youtube.com/@natanzvideos" };
+        var dc = new NSocialLink("discord", "Discord", "natanzdev.") { CopyText = "natanzdev.", CopiedText = L.T("set.linkCopied") };
+        foreach (var link in new[] { gh, yt, dc })
+            link.Failed += msg => AppendLog(L.F("set.linkOpenFailed", msg));
+        aboutCard.Add(FlowRow(gh, yt, dc));
+
         page.Controls.Add(CardRow(langCard.Weight(1, 300), uiCard.Weight(1, 300)));
         page.Controls.Add(filesCard);
         page.Controls.Add(aboutCard);

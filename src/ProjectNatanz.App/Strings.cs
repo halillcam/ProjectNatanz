@@ -475,6 +475,9 @@ internal static class Tr
         ["set.aboutCard"] = "Hakkında",
         ["set.aboutTagline"] = "Silkroad Online için proxy tabanlı yardımcı",
         ["set.aboutText"] = "Client → yerel gateway/agent proxy → sunucu düzeninde çalışır. Koruma, kasılma, toplama, parti komutları, Target Support, sohbet ve uyarı modüllerini içerir.",
+        ["set.links"] = "Bağlantılar",
+        ["set.linkCopied"] = "Kullanıcı adı kopyalandı",
+        ["set.linkOpenFailed"] = "Bağlantı açılamadı: {0}",
 
         // ---- Log mesajları ----
         ["log.townNotConnected"] = "[Şehir] Oyuna bağlı değil.",
