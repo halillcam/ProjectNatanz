@@ -98,6 +98,10 @@ public sealed partial class AgentPacketHandler
                 HandleChat(packet);
                 break;
 
+            case ServerGameNotify:
+                HandleGameNotify(packet);
+                break;
+
             case ServerCharStats:
                 HandleCharStats(packet);
                 break;

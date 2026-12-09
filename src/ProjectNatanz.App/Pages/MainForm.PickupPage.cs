@@ -20,6 +20,7 @@ public sealed partial class MainForm
             Check(L.T("pick.som"), () => pk.PickSealOfMoon, v => pk.PickSealOfMoon = v),
             Check(L.T("pick.sun"), () => pk.PickSealOfSun, v => pk.PickSealOfSun = v)));
 
+        filterCard.Add(Check(L.T("pick.normalEquip"), () => pk.PickNormalEquipment, v => pk.PickNormalEquipment = v).NoStretch());
         filterCard.Add(SectionLabel(L.T("pick.degrees")));
         var degrees = new NFlow { SpacingX = Theme.Px(6) };
         for (int d = 1; d <= 13; d++)

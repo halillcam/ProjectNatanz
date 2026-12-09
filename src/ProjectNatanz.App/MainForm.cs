@@ -165,6 +165,7 @@ public sealed partial class MainForm : Form
 
         Shown += (_, _) =>
         {
+            ShowWhatsNewOnce();
             string savedClient = _settings.Login.ClientPath;
             if (!string.IsNullOrWhiteSpace(savedClient) && File.Exists(savedClient))
                 Task.Run(() => EnsureItemDatabaseLoaded(savedClient));

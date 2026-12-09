@@ -9,7 +9,7 @@ public sealed partial class MainForm
     private int _chatPageIndex = -1;
     private const int MaxChatEntries = 3000;
 
-    private enum ChatFilter { General, Pm, Party, Global, Guild, Union }
+    private enum ChatFilter { General, Pm, Party, Global, Guild, Union, Notice, Gm }
 
     private sealed record ChatEntry(DateTime Time, ChatFilter Filter, ChatChannel Channel, string Sender, string Text);
     private readonly List<ChatEntry> _chatEntries = new();
@@ -25,6 +25,8 @@ public sealed partial class MainForm
         ChatChannel.Global => ChatFilter.Global,
         ChatChannel.Guild or ChatChannel.Academy => ChatFilter.Guild,
         ChatChannel.Union => ChatFilter.Union,
+        ChatChannel.Notice or ChatChannel.UniqueSpawn or ChatChannel.UniqueKill => ChatFilter.Notice,
+        ChatChannel.AllGm => ChatFilter.Gm,
         _ => ChatFilter.General,
     };
 
@@ -35,6 +37,8 @@ public sealed partial class MainForm
         ChatFilter.Global => Theme.ChatGlobal,
         ChatFilter.Guild => Theme.ChatGuild,
         ChatFilter.Union => Theme.ChatUnion,
+        ChatFilter.Notice => Theme.ChatNotice,
+        ChatFilter.Gm => Theme.ChatGm,
         _ => Theme.ChatAll,
     };
 
@@ -47,6 +51,7 @@ public sealed partial class MainForm
         ChatChannel.Academy => L.T("chat.academy"),
         ChatChannel.Union => L.T("chat.union"),
         ChatChannel.AllGm => L.T("chat.gm"),
+        ChatChannel.Notice or ChatChannel.UniqueSpawn or ChatChannel.UniqueKill => L.T("chat.notice"),
         _ => L.T("chat.general"),
     };
 
@@ -70,6 +75,7 @@ public sealed partial class MainForm
         {
             (ChatFilter.General, "chat.general"), (ChatFilter.Pm, "chat.pm"), (ChatFilter.Party, "chat.party"),
             (ChatFilter.Global, "chat.global"), (ChatFilter.Guild, "chat.guild"), (ChatFilter.Union, "chat.union"),
+            (ChatFilter.Notice, "chat.notice"), (ChatFilter.Gm, "chat.gm"),
         };
         foreach (var (f, key) in filters)
         {
@@ -149,8 +155,8 @@ public sealed partial class MainForm
 
     private void AddChatMessage(ChatMessage m)
     {
-        var entry = new ChatEntry(DateTime.Now, FilterOf(m.Channel), m.Channel,
-            string.IsNullOrWhiteSpace(m.SenderName) ? "?" : m.SenderName, m.Text ?? "");
+        var (sender, text) = DescribeChat(m);
+        var entry = new ChatEntry(DateTime.Now, FilterOf(m.Channel), m.Channel, sender, text);
         _chatEntries.Add(entry);
         if (_chatEntries.Count > MaxChatEntries)
         {
@@ -161,6 +167,15 @@ public sealed partial class MainForm
         if (ChatPasses(entry)) _chatList.Add(entry);
         UpdateChatCount();
     }
+
+    /// <summary>Gönderen + metin: sunucu duyuruları ve unique olayları yerelleştirilmiş sistem satırına çevrilir.</summary>
+    private static (string Sender, string Text) DescribeChat(ChatMessage m) => m.Channel switch
+    {
+        ChatChannel.Notice => (L.T("chat.system"), m.Text),
+        ChatChannel.UniqueSpawn => (L.T("chat.system"), L.F("chat.uniqueSpawn", m.Text)),
+        ChatChannel.UniqueKill => (L.T("chat.system"), L.F("chat.uniqueKill", m.SenderName, m.Text)),
+        _ => (string.IsNullOrWhiteSpace(m.SenderName) ? "?" : m.SenderName, m.Text ?? ""),
+    };
 
     private void DrawChatRow(Graphics g, object item, Rectangle row, RowState state)
     {

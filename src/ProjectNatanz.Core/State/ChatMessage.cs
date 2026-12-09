@@ -8,8 +8,14 @@ public enum ChatChannel : byte
     Party = 0x04,
     Guild = 0x05,
     Global = 0x06,
+    /// <summary>Sunucu duyurusu (0x3026 tip 7: yalnızca metin).</summary>
+    Notice = 0x07,
     Union = 0x0B,
     Academy = 0x10,
+    /// <summary>0x300C kind 0x0C05: unique canavar doğdu (Text = canavar adı).</summary>
+    UniqueSpawn = 0xF0,
+    /// <summary>0x300C kind 0x0C06: unique öldürüldü (SenderName = öldüren, Text = canavar adı).</summary>
+    UniqueKill = 0xF1,
 }
 
 public sealed record ChatMessage(ChatChannel Channel, string SenderName, uint SenderUniqueId, string Text);

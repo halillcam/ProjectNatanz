@@ -8,12 +8,12 @@ Project Natanz sits as a local proxy between `sro_client.exe` and the game serve
 
 ## Download
 
-Latest version: **v2.2.4** — [release page](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.4) · [all releases](https://github.com/halillcam/ProjectNatanz/releases)
+Latest version: **v2.2.5** — [release page](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.5) · [all releases](https://github.com/halillcam/ProjectNatanz/releases)
 
 | Edition | Fresh install | Update an existing install |
 |---|---|---|
-| **Full** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_Full_Setup_v2.2.4.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_Full_Update_v2.2.4.zip) |
-| **NoTS** (without Target Support) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_NoTS_Setup_v2.2.4.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_NoTS_Update_v2.2.4.zip) |
+| **Full** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_Full_Setup_v2.2.5.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_Full_Update_v2.2.5.zip) |
+| **NoTS** (without Target Support) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_NoTS_Setup_v2.2.5.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_NoTS_Update_v2.2.5.zip) |
 
 - **Full:** every feature, including the **Target Support** page (Smart Target Enemy key) and the **Target Bot** page (master-based targeting).
 - **NoTS:** the same bot **without** Target Support and Target Bot: no targeting pages, no targeting hotkey, and the GM radar's "stop Target Support" option is hidden. Everything else (protection, attack, pickup, party CMD, Auto-Res, alerts, chat…) is identical.

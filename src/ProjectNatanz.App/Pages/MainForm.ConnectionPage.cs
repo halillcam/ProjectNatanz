@@ -51,8 +51,10 @@ public sealed partial class MainForm
 
         var clientCard = new NCard(L.T("conn.clientCard"), L.T("conn.clientCardSub"));
         clientCard.Add(Field(L.T("conn.clientPath"), FlowRow(_clientPath.Fill(240), browse)));
+        clientCard.Add(FlowRow(_startButton, _status));
+
         _clientArgs.Width = Theme.Px(220);
-        clientCard.Add(Field(L.T("conn.args"), _clientArgs, stretch: false));
+        var argsField = Field(L.T("conn.args"), _clientArgs, stretch: false);
 
         var gwCard = new NCard(L.T("conn.gatewayCard"));
         var gwRow = new NRow { EqualHeight = false, Spacing = Theme.Px(12) };
@@ -84,12 +86,16 @@ public sealed partial class MainForm
         optCard.Add(BuildMarkKeyRow());
         optCard.Add(Hint(L.T("conn.optionsHint")));
 
-        var startCard = new NCard();
-        startCard.Add(FlowRow(_startButton, _status));
+        var advanced = new NStack { Spacing = Theme.Px(Theme.Gap) };
+        advanced.Controls.Add(new NCard().Add(argsField));
+        advanced.Controls.Add(CardRow(gwCard.Weight(1.2f, 320), optCard.Weight(1f, 300)));
+        Lay.SetShown(advanced, false);
+        var bar = new NCollapseBar(L.T("conn.advanced"));
+        bar.ExpandedChanged += (_, _) => Lay.SetShown(advanced, bar.Expanded);
 
         page.Controls.Add(clientCard);
-        page.Controls.Add(CardRow(gwCard.Weight(1.2f, 320), optCard.Weight(1f, 300)));
-        page.Controls.Add(startCard);
+        page.Controls.Add(bar);
+        page.Controls.Add(advanced);
         return page;
     }
 

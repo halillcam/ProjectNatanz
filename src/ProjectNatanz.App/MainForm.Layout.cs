@@ -18,7 +18,7 @@ public sealed partial class MainForm
             (new(Glyphs.Heart, L.T("nav.res")), BuildResPage()),
 #if !NO_TARGET_SUPPORT
             (new(Glyphs.Target, L.T("nav.target")), BuildTargetBotPage()),
-            (new(Glyphs.Target, L.T("nav.smartTarget")), BuildSmartTargetPage()),
+            (new(Glyphs.SmartTarget, L.T("nav.smartTarget")), BuildSmartTargetPage()),
 #endif
             (new(Glyphs.Chat, L.T("nav.chat")), BuildChatPage()),
             (new(Glyphs.Alert, L.T("nav.sounds")), BuildSoundPage()),

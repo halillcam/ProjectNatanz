@@ -66,6 +66,8 @@ internal static class Theme
     public static readonly Color ChatGlobal = Hex(0xFACC15);
     public static readonly Color ChatGuild = Hex(0x4ADE80);
     public static readonly Color ChatUnion = Hex(0xFB923C);
+    public static readonly Color ChatNotice = Hex(0x22D3EE);
+    public static readonly Color ChatGm = Hex(0xF87171);
     public static readonly Color ChatAcademy = Hex(0x2DD4BF);
 
     // ---- Yazı tipleri (Instrument Sans / Alatsi / Source Code Pro yoksa Windows eşdeğerleri) ----
@@ -217,6 +219,10 @@ internal static class Glyphs
     public const string Pickup = "";
     public const string Party = "";
     public const string Target = "";
+    public const string SmartTarget = "";
+    public const string Pulse = "";
+    public const string Memory = "";
+    public const string Gpu = "";
     public const string Chat = "";
     public const string Alert = "";
     public const string Extra = "";

@@ -53,3 +53,11 @@ Launch / Platform: işletim sistemi ile konuşan altyapı (hosts, portproxy, pkt
 - Sürüm anahtarı: `-p:Edition=NoTargetSupport` → `NO_TARGET_SUPPORT`; `Pages/MainForm.TargetBotPage.cs` ve `Pages/MainForm.TargetSupportPage.cs` derlemeden çıkarılır, ilgili satırlar `#if !NO_TARGET_SUPPORT` içindedir.
 - Client → sunucu paketini tutma/değiştirme: `Network/IClientPacketInterceptor` (`ProxySession` tutma sürerken sonraki client paketlerini sırayla bekletir). Akıllı hedefleme `Modules/Targeting/` altındadır (`EnemyRules`, `TargetCandidateEngine`, `SmartTargetKeyInterceptor`, `SmartTargetController`).
 - Logo: `Ui/AppIcon.cs` gömülü `app.ico` karelerinden çizer (sidebar, Hakkında, form, tepsi, diyaloglar).
+
+## Paketleme (Setup / Update)
+
+`src/ProjectNatanz.Installer` küçük bir WinExe'dir (ek NuGet yok): `ProjectNatanz.exe` ve `settings.default.json` gömülü kaynak olarak eklenir.
+`-p:Mode=Setup|Update` çıktı adını (`ProjectNatanz_Setup.exe` / `ProjectNatanz_Update.exe`) ve davranışı belirler; `-p:PayloadDir=<klasör>` yük dosyalarının (depo dışı) klasörüdür.
+Update mevcut kurulumu kısayollardan ve `%LOCALAPPDATA%` klasörlerinden bulur; `settings.json`, `profiles\` ve `backup\` asla değiştirilmez.
+Test için `NATANZ_INSTALLER_SANDBOX=<klasör>` tüm yolları o klasöre taşır (süreç kapatma, açılış ve mesaj kutusu kapalı).
+Sürümde `skilldata_enc.key` dosyası derlemeden önce klasörden çıkarılır (anahtarsız yayın).

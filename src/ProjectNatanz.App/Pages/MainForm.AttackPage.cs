@@ -331,7 +331,7 @@ public sealed partial class MainForm
     {
         // Res ve el yakma (imbue) skilleri saldırı/buff listelerinde gösterilmez (Res yalnızca Parti & CMD > Otomatik Res).
         var learned = _game.GetLearnedSkillsSnapshot()
-            .Where(s => !s.IsResSkill && !s.IsImbue)
+            .Where(s => !s.IsResSkill && !s.IsImbue && !s.IsUnknown)
             .ToList();
         var attack = learned.Where(s => !s.IsBuff)
             .OrderByDescending(s => s.IsAttack)

@@ -1,4 +1,5 @@
 using ProjectNatanz.App.Ui;
+using ProjectNatanz.Core.Platform;
 
 namespace ProjectNatanz.App;
 
@@ -14,6 +15,11 @@ public sealed partial class MainForm
     private readonly NStatTile _tileClient = new(Glyphs.Desktop, Theme.Info);
     private readonly NStatTile _tileInGame = new(Glyphs.Clock, Theme.Info);
     private readonly NStatTile _tilePos = new(Glyphs.Location, Theme.Primary);
+    private readonly NStatTile _tileCpu = new(Glyphs.Pulse, Theme.Primary);
+    private readonly NStatTile _tileRam = new(Glyphs.Memory, Theme.Info);
+    private readonly NStatTile _tileGame = new(Glyphs.Desktop, Theme.Success);
+    private readonly NStatTile _tileGpu = new(Glyphs.Gpu, Theme.Warning);
+    private SystemMonitor? _sysMon;
     private readonly NLabel _hpText = new("-", Theme.Mono);
     private readonly NLabel _mpText = new("-", Theme.Mono);
     private readonly NLabel _zerkText = new("-", Theme.Mono, Theme.Warning);
@@ -60,10 +66,36 @@ public sealed partial class MainForm
         _tileGold.Sub = L.T("dash.goldSub");
         _tileKills.Sub = L.T("dash.killsSub");
 
+        _tileCpu.Label = L.T("dash.cpu");
+        _tileRam.Label = L.T("dash.ram");
+        _tileGame.Label = L.T("dash.gameClient");
+        _tileGpu.Label = L.T("dash.gpu");
+        _sysMon = new SystemMonitor(() => _clientWindow.ClientPid);
+        Disposed += (_, _) => _sysMon.Dispose();
+
         page.Controls.Add(vitals);
         page.Controls.Add(CardRow(_tileChar, _tileLevel, _tileSp));
         page.Controls.Add(CardRow(_tileGold, _tileKills, _tileUptime));
         page.Controls.Add(CardRow(_tileClient, _tileInGame, _tilePos));
+        page.Controls.Add(CardRow(_tileCpu, _tileRam, _tileGame, _tileGpu));
         return page;
+    }
+
+    /// <summary>Sistem kutucukları: SystemMonitor'ün son ölçümü (GPU yoksa kutu gizlenir).</summary>
+    private void RefreshSystemTiles()
+    {
+        var s = _sysMon?.Latest;
+        if (s == null) return;
+        _tileCpu.Value = $"{s.CpuPercent:0}%";
+        _tileCpu.Sub = L.F("dash.cpuSub", Environment.ProcessorCount);
+        _tileRam.Value = $"{s.RamPercent:0}%";
+        _tileRam.Sub = L.F("dash.ramSub", s.RamUsedGb, s.RamTotalGb);
+        bool game = s.ClientCpuPercent != null && s.ClientRamMb != null;
+        _tileGame.Value = game ? $"{s.ClientCpuPercent:0}% · {s.ClientRamMb:0} MB" : "-";
+        _tileGame.Sub = game ? L.T("dash.gameSub") : L.T("dash.clientNotRunning");
+        Lay.SetShown(_tileGpu, s.GpuPercent != null);
+        if (s.GpuPercent == null) return;
+        _tileGpu.Value = $"{s.GpuPercent:0}%";
+        _tileGpu.Sub = s.ClientGpuPercent is { } cg && game ? L.F("dash.gpuSub", cg) : L.T("dash.gpuSubNoGame");
     }
 }

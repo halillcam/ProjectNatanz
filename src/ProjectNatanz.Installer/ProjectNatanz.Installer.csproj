@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Setup / Update çalıştırılabilir dosyası. Örnek derleme (win-x64, self-contained, tek dosya, sıkıştırmalı):
+      dotnet publish src/ProjectNatanz.Installer -c Release -r win-x64 -p:Mode=Setup (veya Update)
+        -p:PayloadDir=klasör -p:Version=x.y.z -o çıktı (ayrıntı: docs/architecture.md)
+    PayloadDir (ProjectNatanz.exe + settings.default.json) deponun dışında tutulur; yük dosyaları depoya eklenmez.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Mode Condition="'$(Mode)' == ''">Setup</Mode>
+    <AssemblyName>ProjectNatanz_$(Mode)</AssemblyName>
+    <Product>Project Natanz</Product>
+    <AssemblyTitle>Project Natanz $(Mode)</AssemblyTitle>
+    <FileDescription>Project Natanz $(Mode)</FileDescription>
+    <Version>2.2.5</Version>
+    <Company>Project Natanz</Company>
+    <ApplicationIcon>..\ProjectNatanz.App\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <DefineConstants Condition="'$(Mode)' == 'Update'">$(DefineConstants);MODE_UPDATE</DefineConstants>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PayloadDir)' != ''">
+    <EmbeddedResource Include="$(PayloadDir)\ProjectNatanz.exe" LogicalName="ProjectNatanz.exe" />
+    <EmbeddedResource Include="$(PayloadDir)\settings.default.json" LogicalName="settings.default.json" />
+  </ItemGroup>
+
+  <Target Name="RequirePayload" BeforeTargets="BeforeBuild" Condition="'$(PayloadDir)' == ''">
+    <Error Text="-p:PayloadDir=&lt;klasör&gt; gerekli (ProjectNatanz.exe + settings.default.json)." />
+  </Target>
+
+</Project>

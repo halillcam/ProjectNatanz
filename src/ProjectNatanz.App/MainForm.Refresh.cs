@@ -81,6 +81,7 @@ public sealed partial class MainForm
 
     private void RefreshStatsDynamic()
     {
+        RefreshSystemTiles();
         var pos = _game.Me.LivePosition;
         if (pos.IsValid)
         {

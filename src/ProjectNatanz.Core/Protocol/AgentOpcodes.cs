@@ -27,6 +27,8 @@ public static class AgentOpcodes
     public const ushort ServerGroupSpawnData = 0x3019;
     public const ushort ServerCharId = 0x3020;
     public const ushort ServerChat = 0x3026;
+    /// <summary>Oyun duyurusu: [kind u16][refObjId u32] (+ kind 0x0C06: öldüren adı).</summary>
+    public const ushort ServerGameNotify = 0x300C;
     public const ushort ServerCharStats = 0x303D;
     public const ushort ServerLevelUp = 0x3054;
     public const ushort ServerStatusUpdate = 0x3057;

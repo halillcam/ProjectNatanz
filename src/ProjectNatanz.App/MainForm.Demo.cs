@@ -107,6 +107,10 @@ public sealed partial class MainForm
             (ChatChannel.Guild, "AhmetBey", "akşam fortress war 21:00"),
             (ChatChannel.Union, "Horizon", "union toplantısı yarın"),
             (ChatChannel.Academy, "Lilo", "akademi görevi bitti"),
+            (ChatChannel.Notice, "", "Fortress War 21:00'de başlayacak."),
+            (ChatChannel.UniqueSpawn, "", "Tiger Girl"),
+            (ChatChannel.UniqueKill, "Nightfall", "Cerberus"),
+            (ChatChannel.AllGm, "[GM]Admin", "Sunucu 5 dk içinde bakıma girecek."),
         };
         foreach (var c in chats)
             AddChatMessage(new ChatMessage(c.Ch, c.From, 1, c.Text));

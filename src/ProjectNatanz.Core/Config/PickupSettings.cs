@@ -8,6 +8,8 @@ public sealed class PickupSettings
     public bool PickSealOfMoon { get; set; } = true;
     public bool PickSealOfSun { get; set; } = true;
     /// <summary>Normal (SOX olmayan) ekipmanlar için seçili derece listesi (1..13).</summary>
+    /// <summary>SOX olmayan (normal) ekipmanları topla; kapalıysa yalnızca SOX ve diğer kategoriler toplanır.</summary>
+    public bool PickNormalEquipment { get; set; } = true;
     public List<int> Degrees { get; set; } = new();
     public bool PickTablets { get; set; } = true;
     public bool PickElixirs { get; set; } = true;

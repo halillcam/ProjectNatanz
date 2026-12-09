@@ -86,7 +86,7 @@ public sealed class PickupController : IBotModule
                 case 3: return _settings.PickSealOfSun;
             }
             int degree = item.Degree;
-            return degree != 0 && _settings.Degrees.Contains(degree);
+            return _settings.PickNormalEquipment && degree != 0 && _settings.Degrees.Contains(degree);
         }
         return false;
     }

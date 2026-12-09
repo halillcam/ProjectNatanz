@@ -358,18 +358,21 @@ public sealed partial class AgentPacketHandler
         {
             _game.LearnedSkills.Clear();
             foreach (uint id in ids)
+            {
+                if (db.IsPassive(id)) continue;
                 _game.LearnedSkills[id] = ResolveSkill(id, db);
+            }
         }
         _game.RaiseSkillsChanged();
     }
 
-    /// <summary>Media.pk2'de bulunan skilli döner; şifreli (enc) tabloda kalan skiller için yer tutucu üretir.</summary>
+    /// <summary>Media.pk2'de bulunan skilli döner; hiçbir tabloda olmayan skiller için kimlik içermeyen yer tutucu üretir.</summary>
     private static SkillInfo ResolveSkill(uint id, ItemDatabase db)
     {
         if (db.TryGetSkill(id, out var info)) return info;
         if (db.TryGetResSkill(id, out var res)) return res;
         return new SkillInfo(id, $"SKILL_{id}", 1000, IsResSkill: false, IsGroupRes: false,
-            LocalizedName: $"Skill #{id} (enc tablo)", RequiresTarget: true);
+            LocalizedName: "?", RequiresTarget: true);
     }
 
     private void CommitLearnedResSkills(IEnumerable<SkillInfo> resSkills, int totalSkills)
@@ -396,7 +399,7 @@ public sealed partial class AgentPacketHandler
         uint skillId = packet.ReadUInt();
 
         var db = _getItemDb?.Invoke();
-        if (db == null) return;
+        if (db == null || db.IsPassive(skillId)) return;
         lock (_game.SkillsLock)
         {
             // Yeni seviye öğrenildiğinde aynı ailenin eski seviyesini kaldır.

@@ -395,7 +395,7 @@ internal sealed class NDialog : Form
 {
     private static readonly Lazy<Icon?> DialogIcon = new(AppIcon.CreateWindowIcon);
 
-    private NDialog(string title, string message, string okText, string? cancelText, ButtonKind okKind)
+    private NDialog(string title, string message, string okText, string? cancelText, ButtonKind okKind, Control? header = null)
     {
         Text = title;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -420,6 +420,7 @@ internal sealed class NDialog : Form
         buttons.Controls.Add(ok);
 
         var stack = new NStack { Dock = DockStyle.Fill, Padding = new Padding(Theme.Px(20)), BackColor = Theme.Surface, Spacing = Theme.Px(18) };
+        if (header != null) stack.Controls.Add(header);
         stack.Controls.Add(msg);
         stack.Controls.Add(buttons.NoStretch());
         Controls.Add(stack);
@@ -446,6 +447,13 @@ internal sealed class NDialog : Form
     {
         using var d = new NDialog(title, message, okText, cancelText, danger ? ButtonKind.Danger : ButtonKind.Primary);
         return d.ShowDialog(owner) == DialogResult.OK;
+    }
+
+    /// <summary>Logo + ad + sürüm başlıklı bilgi penceresi (güncelleme notları).</summary>
+    public static void WhatsNew(IWin32Window owner, string name, string version, string tagline, string message, string okText)
+    {
+        using var d = new NDialog(name, message, okText, null, ButtonKind.Primary, new NBrandBlock(name, version, tagline));
+        d.ShowDialog(owner);
     }
 
     public static void Info(IWin32Window owner, string title, string message, string okText)

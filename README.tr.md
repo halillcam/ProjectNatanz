@@ -8,12 +8,12 @@ Project Natanz, `sro_client.exe` ile oyun sunucusu arasında yerel bir proxy ola
 
 ## İndir
 
-Son sürüm: **v2.2.4** — [sürüm sayfası](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.4) · [tüm sürümler](https://github.com/halillcam/ProjectNatanz/releases)
+Son sürüm: **v2.2.5** — [sürüm sayfası](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.5) · [tüm sürümler](https://github.com/halillcam/ProjectNatanz/releases)
 
 | Sürüm | Sıfır kurulum | Mevcut kurulumu güncelle |
 |---|---|---|
-| **Full (Tam)** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_Full_Setup_v2.2.4.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_Full_Update_v2.2.4.zip) |
-| **NoTS** (Target Support'suz) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_NoTS_Setup_v2.2.4.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.4/ProjectNatanz_NoTS_Update_v2.2.4.zip) |
+| **Full (Tam)** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_Full_Setup_v2.2.5.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_Full_Update_v2.2.5.zip) |
+| **NoTS** (Target Support'suz) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_NoTS_Setup_v2.2.5.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_NoTS_Update_v2.2.5.zip) |
 
 - **Full (Tam):** Tüm özellikler; **Target Support** (Akıllı Target Enemy tuşu) ve **Target Bot** (master tabanlı hedef alma) sayfaları dahil.
 - **NoTS:** Aynı bot, ama **Target Support ve Target Bot olmadan**: hedef alma sayfaları ve kısayol tuşu yok, GM radarındaki "Target Support'u durdur" seçeneği gizli. Geri kalan her şey (koruma, saldırı, toplama, parti CMD, otomatik res, uyarılar, sohbet…) birebir aynı.

@@ -12,6 +12,9 @@ public sealed record SkillInfo(
     bool IsBuff = false,
     int RangeUnits = 0)
 {
+    /// <summary>Hiçbir skill tablosunda bulunamayan, yalnızca kimliği bilinen skill (anahtarsız sürümler).</summary>
+    public bool IsUnknown => CodeName.Length > 6 && CodeName.StartsWith("SKILL_", StringComparison.Ordinal) && char.IsDigit(CodeName[6]);
+
     /// <summary>El yakma (imbue) skili: Ice/Lightning/Fire Force (SKILL_CH_*_GIGONGTA_*) veya EU *_IMBUE_*.</summary>
     public bool IsImbue =>
         CodeName.Contains("_GIGONGTA_", StringComparison.OrdinalIgnoreCase) ||

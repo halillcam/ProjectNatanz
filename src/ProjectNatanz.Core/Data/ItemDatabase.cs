@@ -13,6 +13,7 @@ public sealed class ItemDatabase
     private readonly Dictionary<uint, SkillInfo> _resSkills = new();
     private readonly Dictionary<uint, SkillInfo> _skills = new();
     private readonly HashSet<uint> _gmSkillIds = new();
+    private readonly HashSet<uint> _passiveSkillIds = new();
     private readonly HashSet<uint> _creatorBuffSkillIds = new();
     private readonly Dictionary<ushort, string> _regionNames = new();
 
@@ -27,6 +28,9 @@ public sealed class ItemDatabase
     public bool TryGetResSkill(uint skillId, out SkillInfo info) => _resSkills.TryGetValue(skillId, out info!);
     public bool TryGetSkill(uint skillId, out SkillInfo info) => _skills.TryGetValue(skillId, out info!);
     public int SkillCount => _skills.Count;
+
+    /// <summary>Pasif / mastery skili (activity=0 veya *_PASSIVE_*): saldırı ve buff listelerine girmez.</summary>
+    public bool IsPassive(uint skillId) => _passiveSkillIds.Contains(skillId);
     public int RegionNameCount => _regionNames.Count;
 
     /// <summary>Bölge (region) kimliğinden oyun içi bölge adı (textzonename.txt). Zindanlar dahil.</summary>
@@ -215,7 +219,7 @@ public sealed class ItemDatabase
                 raw = DecryptSkillData(raw);
             if (!TryDecodePlainText(raw, out string text)) continue;
             db.SkillFilesParsed++;
-            ParseSkillsText(text, skillNameMap, db._resSkills, db._gmSkillIds, db._creatorBuffSkillIds, db._skills);
+            ParseSkillsText(text, skillNameMap, db._resSkills, db._gmSkillIds, db._creatorBuffSkillIds, db._skills, db._passiveSkillIds);
         }
 
         return db;
@@ -370,7 +374,8 @@ public sealed class ItemDatabase
         Dictionary<uint, SkillInfo> resTarget,
         HashSet<uint> gmSkillIds,
         HashSet<uint> creatorBuffSkillIds,
-        Dictionary<uint, SkillInfo> allSkills)
+        Dictionary<uint, SkillInfo> allSkills,
+        HashSet<uint> passiveSkillIds)
     {
         var span = text.AsSpan();
         int lineStart = 0;
@@ -493,8 +498,11 @@ public sealed class ItemDatabase
                     LocalizedName: localizedName, RequiresTarget: targetRequired, RangeUnits: range);
             }
 
-            if (isPlayerSkill && activity != 0 &&
-                !codeName.Contains("_PASSIVE", StringComparison.OrdinalIgnoreCase))
+            bool isPassive = activity == 0 || codeName.Contains("_PASSIVE", StringComparison.OrdinalIgnoreCase);
+            if (isPlayerSkill && isPassive)
+                passiveSkillIds.Add(id);
+
+            if (isPlayerSkill && !isPassive)
             {
                 bool isAttack = targetRequired && enemyMob;
                 bool isBuff = !isRes && !enemyMob && (!targetRequired || groupSelf || groupAlly || groupParty);
