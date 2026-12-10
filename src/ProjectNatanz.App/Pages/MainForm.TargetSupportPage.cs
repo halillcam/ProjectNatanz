@@ -44,6 +44,9 @@ public sealed partial class MainForm
         liveCard.Add(_smartStatusLabel);
         liveCard.Add(_smartCandidateList);
 
+        WithInfo(keyCard, "smartKey");
+        WithInfo(ruleCard, "enemyRules");
+        WithInfo(liveCard, "candidates");
         page.Controls.Add(keyCard);
         page.Controls.Add(ruleCard);
         page.Controls.Add(liveCard);

@@ -28,7 +28,7 @@ public sealed partial class MainForm
         var browse = new NButton(L.T("conn.browse"), Glyphs.Folder);
         browse.Click += (_, _) =>
         {
-            using var dlg = new OpenFileDialog { Filter = "sro_client.exe|sro_client.exe|Exe|*.exe" };
+            using var dlg = new OpenFileDialog { Filter = "Client (*.exe)|*.exe" };
             if (dlg.ShowDialog(this) == DialogResult.OK)
             {
                 _clientPath.Text = dlg.FileName;
@@ -93,6 +93,9 @@ public sealed partial class MainForm
         var bar = new NCollapseBar(L.T("conn.advanced"));
         bar.ExpandedChanged += (_, _) => Lay.SetShown(advanced, bar.Expanded);
 
+        WithInfo(clientCard, "client");
+        WithInfo(gwCard, "gateway");
+        WithInfo(optCard, "connOptions");
         page.Controls.Add(clientCard);
         page.Controls.Add(bar);
         page.Controls.Add(advanced);

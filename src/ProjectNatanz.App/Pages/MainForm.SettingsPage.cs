@@ -64,6 +64,9 @@ public sealed partial class MainForm
             link.Failed += msg => AppendLog(L.F("set.linkOpenFailed", msg));
         aboutCard.Add(FlowRow(gh, yt, dc));
 
+        WithInfo(langCard, "language");
+        WithInfo(uiCard, "sidebar");
+        WithInfo(filesCard, "files");
         page.Controls.Add(CardRow(langCard.Weight(1, 300), uiCard.Weight(1, 300)));
         page.Controls.Add(filesCard);
         page.Controls.Add(aboutCard);

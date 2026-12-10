@@ -102,6 +102,10 @@ public sealed partial class AgentPacketHandler
                 HandleGameNotify(packet);
                 break;
 
+            case ServerCustom:
+                HandleServerCustom(packet);
+                break;
+
             case ServerCharStats:
                 HandleCharStats(packet);
                 break;

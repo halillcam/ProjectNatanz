@@ -35,6 +35,7 @@ public sealed partial class MainForm
         resCard.Add(Hint(L.T("party.resHint")));
         resCard.Add(BuildResTargetColumn());
 
+        WithInfo(resCard, "autoRes");
         page.Controls.Add(resCard);
         return page;
     }

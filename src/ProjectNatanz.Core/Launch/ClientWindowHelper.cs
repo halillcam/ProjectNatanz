@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace ProjectNatanz.Core.Launch;
 
 /// <summary>
-/// Başlatılan <c>sro_client.exe</c> penceresini Win32 <c>ShowWindow</c> API ile
+/// Başlatılan client (varsayılan <c>sro_client.exe</c>) penceresini Win32 <c>ShowWindow</c> API ile
 /// ekrandan ve görev çubuğundan tamamen gizler veya geri gösterir.
 /// </summary>
 public sealed class ClientWindowHelper
@@ -18,6 +18,21 @@ public sealed class ClientWindowHelper
     private int _clientPid;
 
     public bool IsHidden { get; private set; }
+
+    /// <summary>Seçili client exe'sinin yolu; süreç adı buradan alınır (yeniden adlandırılmış client'lar).</summary>
+    public Func<string?>? ClientPath { get; set; }
+
+    private string ExeName
+    {
+        get
+        {
+            string name = Path.GetFileName(ClientPath?.Invoke()?.Trim() ?? "");
+            return name.Length > 0 ? name : "sro_client.exe";
+        }
+    }
+
+    public static string ProcessNameFor(string exeName) =>
+        exeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exeName[..^4] : exeName;
 
     public void SetClientPid(int pid)
     {
@@ -44,7 +59,7 @@ public sealed class ClientWindowHelper
         }
     }
 
-    /// <summary>Başlatılan sro_client.exe sürecini sonlandırır.</summary>
+    /// <summary>Başlatılan client sürecini sonlandırır.</summary>
     public bool Kill(Action<string>? log = null)
     {
         if (_clientPid == 0)
@@ -89,7 +104,7 @@ public sealed class ClientWindowHelper
         var handles = FindClientWindows(onlyVisible: true);
         if (handles.Count == 0)
         {
-            log?.Invoke("Gizlenecek açık sro_client.exe penceresi bulunamadı.");
+            log?.Invoke($"Gizlenecek açık {ExeName} penceresi bulunamadı.");
             return false;
         }
 
@@ -150,7 +165,7 @@ public sealed class ClientWindowHelper
 
         if (pids.Count == 0)
         {
-            foreach (var p in Process.GetProcessesByName("sro_client"))
+            foreach (var p in Process.GetProcessesByName(ProcessNameFor(ExeName)))
             {
                 try { pids.Add(p.Id); }
                 finally { p.Dispose(); }

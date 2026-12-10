@@ -61,6 +61,8 @@ public sealed partial class MainForm
         delays.Controls.Add(Field(L.T("prot.jitter"), Number(() => p.UseDelayJitterMs, 0, 2000, v => p.UseDelayJitterMs = v, "ms"), false).Weight(1, 150));
         pillCard.Add(delays);
 
+        WithInfo(potCard, "potions");
+        WithInfo(pillCard, "pills");
         page.Controls.Add(potCard);
         page.Controls.Add(pillCard);
         RefreshProtectionInventory();

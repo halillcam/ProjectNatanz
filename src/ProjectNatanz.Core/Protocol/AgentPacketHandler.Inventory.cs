@@ -1,3 +1,4 @@
+using ProjectNatanz.Core.Data;
 using ProjectNatanz.Core.Network;
 using ProjectNatanz.Core.State;
 using static ProjectNatanz.Core.Protocol.AgentOpcodes;
@@ -40,6 +41,7 @@ public sealed partial class AgentPacketHandler
 
         byte opType = packet.ReadByte();
         bool changed = false;
+        ItemInfo? pickedInfo = null;
 
         lock (_game.InventoryLock)
         {
@@ -130,11 +132,26 @@ public sealed partial class AgentPacketHandler
                             try { picked = ItemParser.ReadItem(packet, db, slot); }
                             catch { picked = null; }
                         }
+                        pickedInfo = picked?.Info;
                         if (picked != null && _game.Inventory.TryGetValue(slot, out var existing) && existing.RefItemId == picked.RefItemId)
                             existing.StackCount = picked.StackCount;
                         else
                             _game.Inventory[slot] = picked ?? new InventoryItem { Slot = slot, StackCount = 1 };
                         changed = true;
+                        break;
+                    }
+
+                // Pet topladı: 0x11 pet çantasına, 0x1C sahibin çantasına. [pet uid][slot][eşya]
+                // Yalnızca "toplandı" uyarısı için okunur.
+                case 0x11:
+                case 0x1C:
+                    {
+                        if (packet.Remaining < 5 || _getItemDb?.Invoke() is not { } petDb) break;
+                        packet.ReadUInt(); // pet uid
+                        byte slot = packet.ReadByte();
+                        if (slot == 0xFE) break; // altın
+                        try { pickedInfo = ItemParser.ReadItem(packet, petDb, slot)?.Info; }
+                        catch { pickedInfo = null; }
                         break;
                     }
 
@@ -166,6 +183,8 @@ public sealed partial class AgentPacketHandler
 
         if (changed)
             _game.RaiseInventoryChanged();
+        if (pickedInfo != null)
+            _game.RaiseItemPickedUp(pickedInfo);
     }
 
     /// <summary>0x3052: Ekipman dayanıklılık güncellemesi (slot, durability).</summary>

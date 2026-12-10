@@ -68,6 +68,7 @@ public sealed partial class MainForm
         cmdCard.Add(FlowRow(_commanderInput.Fill(180), addBtn, removeBtn));
         cmdCard.Add(FlowRow(traceBtn, stopTraceBtn, Hint(L.T("party.traceHint")).Fill(200)));
 
+        WithInfo(cmdCard, "partyCmd");
         page.Controls.Add(cmdCard);
         return page;
     }

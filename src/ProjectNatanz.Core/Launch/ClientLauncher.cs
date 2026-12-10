@@ -18,7 +18,7 @@ public static class ClientLauncher
     public static int Launch(string clientPath, string? arguments, Action<string>? log = null)
     {
         if (!File.Exists(clientPath))
-            throw new FileNotFoundException("sro_client.exe bulunamadı.", clientPath);
+            throw new FileNotFoundException("Client exe bulunamadı.", clientPath);
 
         EnsureLauncherMutexes();
 
@@ -32,7 +32,7 @@ public static class ClientLauncher
         };
 
         using var process = Process.Start(psi)
-            ?? throw new InvalidOperationException("sro_client.exe başlatılamadı.");
+            ?? throw new InvalidOperationException($"{Path.GetFileName(clientPath)} başlatılamadı.");
 
         log?.Invoke($"Client başlatıldı: \"{clientPath}\" {args} (pid {process.Id})");
         return process.Id;

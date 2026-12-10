@@ -110,6 +110,8 @@ public sealed partial class MainForm : Form
         _townLoop = new TownLoopController(_game, _settings.Pickup, () => _proxy, AppendLog);
         _extra = new ExtraController(_game, _settings.Extra, () => _proxy, AppendLog);
         _alerts = new AlertController(_game, _settings.Alerts, _soundPlayer, AppendLog);
+        _alerts.Raised += OnAlertRaised;
+        _clientWindow.ClientPath = () => _settings.Login.ClientPath;
         _attack.IsPaused = () => _pickup.IsCharacterBusy || _townLoop.IsBusy;
         _pickup.IsPaused = () => _townLoop.IsBusy;
         _townLoop.Finished += _ => RunOnUi(() => _engine.StopAutomation());
@@ -166,6 +168,7 @@ public sealed partial class MainForm : Form
         Shown += (_, _) =>
         {
             ShowWhatsNewOnce();
+            StartUpdateChecks();
             string savedClient = _settings.Login.ClientPath;
             if (!string.IsNullOrWhiteSpace(savedClient) && File.Exists(savedClient))
                 Task.Run(() => EnsureItemDatabaseLoaded(savedClient));
@@ -182,11 +185,13 @@ public sealed partial class MainForm : Form
         {
             SaveSettings(manual: false);
             _uiTimer.Stop();
+            _updateTimer.Stop();
             _clientWindow.EnsureVisible();
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
             _appIcon?.Dispose();
             _trayIconImage?.Dispose();
+            _infoTip.Dispose();
             _engine.Dispose();
             _soundPlayer.Dispose();
             _portMonitor?.Dispose();

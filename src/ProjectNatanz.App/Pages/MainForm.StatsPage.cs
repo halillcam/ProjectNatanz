@@ -73,6 +73,7 @@ public sealed partial class MainForm
         _sysMon = new SystemMonitor(() => _clientWindow.ClientPid);
         Disposed += (_, _) => _sysMon.Dispose();
 
+        WithInfo(vitals, "dashboard");
         page.Controls.Add(vitals);
         page.Controls.Add(CardRow(_tileChar, _tileLevel, _tileSp));
         page.Controls.Add(CardRow(_tileGold, _tileKills, _tileUptime));

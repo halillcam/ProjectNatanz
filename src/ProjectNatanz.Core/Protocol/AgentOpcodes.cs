@@ -29,6 +29,8 @@ public static class AgentOpcodes
     public const ushort ServerChat = 0x3026;
     /// <summary>Oyun duyurusu: [kind u16][refObjId u32] (+ kind 0x0C06: öldüren adı).</summary>
     public const ushort ServerGameNotify = 0x300C;
+    /// <summary>ExSRO özel paketi; alt tip 0x15 = ekrandaki duyuru: [0x15][tür u8][metin][isteğe bağlı renk].</summary>
+    public const ushort ServerCustom = 0x30CF;
     public const ushort ServerCharStats = 0x303D;
     public const ushort ServerLevelUp = 0x3054;
     public const ushort ServerStatusUpdate = 0x3057;

@@ -33,10 +33,15 @@ public sealed class BotSettings
     public static BotSettings Load(string path)
     {
         if (!File.Exists(path))
-            return new BotSettings { SettingsVersion = CurrentSettingsVersion };
+        {
+            var fresh = new BotSettings { SettingsVersion = CurrentSettingsVersion };
+            fresh.Pickup.EnsureMigrated();
+            return fresh;
+        }
         var loaded = JsonSerializer.Deserialize<BotSettings>(File.ReadAllText(path), JsonOptions) ?? new BotSettings();
         loaded.Login.LogPackets = false;
         loaded.PartyCommand.EnsureMigrated();
+        loaded.Pickup.EnsureMigrated();
         loaded.MigrateSchema();
         return loaded;
     }
@@ -118,6 +123,7 @@ public sealed class BotSettings
         SettingsCopier.CopyInto(source.SmartTarget, SmartTarget);
         SettingsCopier.CopyInto(source.Attack, Attack);
         SettingsCopier.CopyInto(source.Pickup, Pickup);
+        Pickup.EnsureMigrated();
         SettingsCopier.CopyInto(source.Alerts, Alerts);
         SettingsCopier.CopyInto(source.Extra, Extra);
     }

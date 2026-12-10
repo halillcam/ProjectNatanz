@@ -137,7 +137,7 @@ public sealed class AttackController : IBotModule
         if (!_active || Interlocked.Exchange(ref _ticking, 1) != 0) return;
         try
         {
-            if (!_settings.Enabled || !_isConnected()) return;
+            if ((!_settings.Enabled && !_settings.UniqueAttackEnabled) || !_isConnected()) return;
             var me = _game.Me;
             if (me.UniqueId == 0 || !me.IsAlive || !_game.InGame) return;
             if (IsPaused?.Invoke() == true) return;
@@ -148,6 +148,14 @@ public sealed class AttackController : IBotModule
                 if (_castPending && now - _castSentMs < CastTimeoutMs) return;
                 _castPending = false;
                 if (now - _resultMs < Math.Max(0, _settings.AfterSkillDelayMs)) return;
+            }
+
+            // Seçili unique görünüyorsa her şeyden önceliklidir; yoksa normal kasılma.
+            Entity? unique = FindWantedUnique(now);
+            if (unique == null && !_settings.Enabled)
+            {
+                _targetUid = 0;
+                return;
             }
 
             // 1. Süresi biten buff'lar (hedefsiz)
@@ -162,16 +170,34 @@ public sealed class AttackController : IBotModule
 
             // 2. Hedef
             Entity? target = _targetUid != 0 ? _game.FindEntityById(_targetUid) : null;
-            if (target != null && !IsValidTarget(target, now)) target = null;
+            if (unique != null)
+            {
+                if (_targetUid != unique.UniqueId)
+                {
+                    _targetUid = unique.UniqueId;
+                    _lastProgressMs = now;
+                    _send(GamePackets.Select(unique.UniqueId));
+                    _log?.Invoke($"[Saldırı] Unique saldırısı: {unique.Name}");
+                }
+                target = unique;
+            }
+            else if (target != null && !IsValidTarget(target, now)) target = null;
             if (target != null && now - _lastProgressMs > StuckTargetMs)
             {
                 _blacklist[target.UniqueId] = now + 20_000;
                 _log?.Invoke($"[Saldırı] {target.Name} 15 sn vurulamadı (engel/menzil), 20 sn atlanıyor.");
                 target = null;
+                unique = null;
             }
 
             if (target == null)
             {
+                // Yalnızca unique saldırısı açıkken sıradan moblara vurulmaz.
+                if (!_settings.Enabled)
+                {
+                    _targetUid = 0;
+                    return;
+                }
                 target = FindNearestTarget(now);
                 if (target == null)
                 {
@@ -205,7 +231,9 @@ public sealed class AttackController : IBotModule
             }
 
             // 5. Saldırı skill rotasyonu (cooldown'da olmayan ilk skill)
-            var attackIds = _settings.AttackSkillIds.ToList();
+            var attackIds = unique != null && _settings.UniqueAttackSkillIds.Count > 0
+                ? _settings.UniqueAttackSkillIds.ToList()
+                : _settings.AttackSkillIds.ToList();
             for (int i = 0; i < attackIds.Count; i++)
             {
                 int idx = (_rotationIndex + i) % attackIds.Count;
@@ -233,6 +261,19 @@ public sealed class AttackController : IBotModule
         {
             Interlocked.Exchange(ref _ticking, 0);
         }
+    }
+
+    /// <summary>Unique saldırısı için seçilmiş, görüş mesafesindeki canlı unique (şu anki hedef öncelikli, sonra en yakın).</summary>
+    private Entity? FindWantedUnique(long now)
+    {
+        if (!_settings.UniqueAttackEnabled || _settings.UniqueAttackNames.Count == 0) return null;
+        var names = new HashSet<string>(_settings.UniqueAttackNames, StringComparer.OrdinalIgnoreCase);
+        var found = _game.GetEntitiesSnapshot(e => e.IsUnique && !e.IsDead && names.Contains(e.Name) &&
+            !(_blacklist.TryGetValue(e.UniqueId, out long until) && until > now));
+        if (found.Count == 0) return null;
+        var mePos = _game.Me.Position;
+        return found.FirstOrDefault(e => e.UniqueId == _targetUid)
+            ?? found.OrderBy(e => mePos.IsValid && e.Position.IsValid ? mePos.DistanceTo(e.Position) : float.MaxValue).First();
     }
 
     private Entity? FindNearestTarget(long now)

@@ -292,6 +292,7 @@ public sealed partial class MainForm
         {
             _itemDb = ItemDatabase.LoadFromMediaPk2(mediaPath);
             _itemDbPath = mediaPath;
+            LoadPickerData(_itemDb);
             var catalogRes = _itemDb.GetCatalogResSkills();
             _game.SetCatalogResSkills(catalogRes);
             AppendLog(L.F("log.mediaLoaded", _itemDb.Count, _itemDb.CharacterCount, _itemDb.SkillCount, _itemDb.ResSkillCount,

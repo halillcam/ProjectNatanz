@@ -16,6 +16,10 @@ public enum ChatChannel : byte
     UniqueSpawn = 0xF0,
     /// <summary>0x300C kind 0x0C06: unique öldürüldü (SenderName = öldüren, Text = canavar adı).</summary>
     UniqueKill = 0xF1,
+    /// <summary>0x30CF alt tip 0x15: sunucunun özel duyurusu (yalnızca metin).</summary>
+    ServerNotice = 0xF2,
+    /// <summary>0x30CF duyurusu, unique ile ilgili olan.</summary>
+    UniqueNotice = 0xF3,
 }
 
 public sealed record ChatMessage(ChatChannel Channel, string SenderName, uint SenderUniqueId, string Text);

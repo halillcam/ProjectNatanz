@@ -30,6 +30,9 @@ public sealed partial class MainForm
             }).NoStretch());
         settingsCard.Add(Hint(L.T("extra.fakeConsoleHint")));
 
+        WithInfo(card, "extraTarget");
+        WithInfo(settingsCard, "fakeConsole");
+
         page.Controls.Add(card);
         page.Controls.Add(settingsCard);
         return page;

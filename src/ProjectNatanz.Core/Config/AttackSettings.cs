@@ -30,4 +30,9 @@ public sealed class AttackSettings
     public bool ZerkOnPartyMob { get; set; } = true;
     public bool ZerkOnUnique { get; set; } = true;
     public bool ReturnToCenterWhenIdle { get; set; } = true;
+    /// <summary>Seçili unique görüş mesafesine girince mevcut hedefi bırakıp ona saldır.</summary>
+    public bool UniqueAttackEnabled { get; set; }
+    public List<string> UniqueAttackNames { get; set; } = new();
+    /// <summary>Uniqueye kullanılacak skiller; boşsa normal saldırı skilleri.</summary>
+    public List<uint> UniqueAttackSkillIds { get; set; } = new();
 }

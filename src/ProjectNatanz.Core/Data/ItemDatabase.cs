@@ -48,6 +48,35 @@ public sealed class ItemDatabase
         return string.Join(" ", parts.Select(p => p.Length <= 1 ? p : char.ToUpperInvariant(p[0]) + p[1..].ToLowerInvariant()));
     }
     public IReadOnlyCollection<SkillInfo> GetAllResSkills() => _resSkills.Values;
+    private List<string>? _uniqueNames;
+
+    /// <summary>Media.pk2'deki tüm uniquelerin görünen adları (aynı adlı kopyalar tek satır).</summary>
+    public IReadOnlyList<string> UniqueNames => _uniqueNames ??= _characters.Values
+        .Where(c => c.IsUnique)
+        .Select(c => c.DisplayName.Trim())
+        .Where(n => n.Length > 1)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    /// <summary>Metinde bir unique adı tam kelime olarak geçiyor mu ("serisini" içindeki "Eris" sayılmaz; "Jupiter Room" oda adıdır).</summary>
+    public bool MentionsUnique(string text) => UniqueNames.Any(n => n.Length >= 3 && ContainsWord(text, n));
+
+    private static bool ContainsWord(string text, string word)
+    {
+        for (int i = text.IndexOf(word, StringComparison.OrdinalIgnoreCase); i >= 0;
+             i = text.IndexOf(word, i + 1, StringComparison.OrdinalIgnoreCase))
+        {
+            int end = i + word.Length;
+            if ((i == 0 || !char.IsLetterOrDigit(text[i - 1])) && (end == text.Length || !char.IsLetterOrDigit(text[end])) &&
+                !text.AsSpan(end).StartsWith(" Room", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    public IEnumerable<ItemInfo> Items => _items.Values;
+
     public bool IsPlayerObj(uint refObjId) => _characters.TryGetValue(refObjId, out var c) && c.IsPlayer;
     public bool IsGmSkill(uint skillId) => _gmSkillIds.Contains(skillId);
     public bool HasCreatorBuffByte(uint skillId) => _creatorBuffSkillIds.Contains(skillId);
@@ -575,10 +604,10 @@ public sealed class ItemDatabase
             uint id = 0;
             string codeName = "";
             string nameKey = "";
-            byte t1 = 0, t2 = 0, t3 = 0, t4 = 0;
+            byte t1 = 0, t2 = 0, t3 = 0, t4 = 0, rarity = 0;
             bool valid = true;
 
-            for (int col = 1; col <= 12; col++)
+            for (int col = 1; col <= 15; col++)
             {
                 int tab = pos < line.Length ? line[pos..].IndexOf('\t') : -1;
                 var field = tab < 0 ? line[pos..] : line.Slice(pos, tab);
@@ -608,14 +637,17 @@ public sealed class ItemDatabase
                     case 12:
                         byte.TryParse(field.TrimEnd('\r'), out t4);
                         break;
+                    case 15:
+                        byte.TryParse(field.TrimEnd('\r'), out rarity);
+                        break;
                 }
-                if (!valid) break;
+                if (!valid || tab < 0) break;
             }
 
             if (valid && id != 0)
             {
                 nameMap.TryGetValue(nameKey, out var localized);
-                target[id] = new CharacterObjInfo(id, codeName, t1, t2, t3, t4, localized);
+                target[id] = new CharacterObjInfo(id, codeName, t1, t2, t3, t4, localized, rarity);
             }
         }
     }

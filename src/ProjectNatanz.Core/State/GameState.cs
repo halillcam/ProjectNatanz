@@ -42,6 +42,10 @@ public sealed class GameState
     public event Action<Entity?>? TargetChanged;
     public event Action? PartyChanged;
     public event Action<ChatMessage>? ChatReceived;
+    /// <summary>Sunucu bir unique'in doğduğunu duyurdu (0x300C); parametre canavarın görünen adı.</summary>
+    public event Action<string>? UniqueAnnounced;
+    /// <summary>Karakter veya pet yerden bir eşya aldı (0xB034).</summary>
+    public event Action<ItemInfo>? ItemPickedUp;
     /// <summary>Karakter teleport/yeniden yükleme sonrası (0x3013) yeni bölgeye girdi.</summary>
     public event Action? Teleported;
     /// <summary>Kendi karakterimiz öldü.</summary>
@@ -60,6 +64,8 @@ public sealed class GameState
     public void RaisePartyChanged() => PartyChanged?.Invoke();
     public void RaiseChatReceived(ChatMessage message) => ChatReceived?.Invoke(message);
     public void RaiseTeleported() => Teleported?.Invoke();
+    public void RaiseUniqueAnnounced(string name) => UniqueAnnounced?.Invoke(name);
+    public void RaiseItemPickedUp(ItemInfo item) => ItemPickedUp?.Invoke(item);
     public void RaiseMeDied() => MeDied?.Invoke();
     public void RaiseMyActionResult(bool ok, ushort error) => MyActionResult?.Invoke(ok, error);
 

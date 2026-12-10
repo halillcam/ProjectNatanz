@@ -9,7 +9,7 @@ public sealed partial class MainForm
     private int _chatPageIndex = -1;
     private const int MaxChatEntries = 3000;
 
-    private enum ChatFilter { General, Pm, Party, Global, Guild, Union, Notice, Gm }
+    private enum ChatFilter { General, Pm, Party, Global, Guild, Union, Notice, Unique }
 
     private sealed record ChatEntry(DateTime Time, ChatFilter Filter, ChatChannel Channel, string Sender, string Text);
     private readonly List<ChatEntry> _chatEntries = new();
@@ -25,8 +25,8 @@ public sealed partial class MainForm
         ChatChannel.Global => ChatFilter.Global,
         ChatChannel.Guild or ChatChannel.Academy => ChatFilter.Guild,
         ChatChannel.Union => ChatFilter.Union,
-        ChatChannel.Notice or ChatChannel.UniqueSpawn or ChatChannel.UniqueKill => ChatFilter.Notice,
-        ChatChannel.AllGm => ChatFilter.Gm,
+        ChatChannel.Notice or ChatChannel.ServerNotice or ChatChannel.AllGm => ChatFilter.Notice,
+        ChatChannel.UniqueSpawn or ChatChannel.UniqueKill or ChatChannel.UniqueNotice => ChatFilter.Unique,
         _ => ChatFilter.General,
     };
 
@@ -38,7 +38,7 @@ public sealed partial class MainForm
         ChatFilter.Guild => Theme.ChatGuild,
         ChatFilter.Union => Theme.ChatUnion,
         ChatFilter.Notice => Theme.ChatNotice,
-        ChatFilter.Gm => Theme.ChatGm,
+        ChatFilter.Unique => Theme.ChatGm,
         _ => Theme.ChatAll,
     };
 
@@ -51,7 +51,8 @@ public sealed partial class MainForm
         ChatChannel.Academy => L.T("chat.academy"),
         ChatChannel.Union => L.T("chat.union"),
         ChatChannel.AllGm => L.T("chat.gm"),
-        ChatChannel.Notice or ChatChannel.UniqueSpawn or ChatChannel.UniqueKill => L.T("chat.notice"),
+        ChatChannel.Notice or ChatChannel.ServerNotice => L.T("chat.notice"),
+        ChatChannel.UniqueSpawn or ChatChannel.UniqueKill or ChatChannel.UniqueNotice => L.T("chat.unique"),
         _ => L.T("chat.general"),
     };
 
@@ -75,7 +76,7 @@ public sealed partial class MainForm
         {
             (ChatFilter.General, "chat.general"), (ChatFilter.Pm, "chat.pm"), (ChatFilter.Party, "chat.party"),
             (ChatFilter.Global, "chat.global"), (ChatFilter.Guild, "chat.guild"), (ChatFilter.Union, "chat.union"),
-            (ChatFilter.Notice, "chat.notice"), (ChatFilter.Gm, "chat.gm"),
+            (ChatFilter.Notice, "chat.notice"), (ChatFilter.Unique, "chat.unique"),
         };
         foreach (var (f, key) in filters)
         {
@@ -112,6 +113,7 @@ public sealed partial class MainForm
             UpdateChatCount();
         };
         toolbar.Controls.Add(clearBtn);
+        toolbar.Controls.Add(InfoButton("chat", L.T("chat.title")));
 
         _chatList.RowHeight = Theme.Px(26);
         _chatList.DrawRow = DrawChatRow;
@@ -171,7 +173,7 @@ public sealed partial class MainForm
     /// <summary>Gönderen + metin: sunucu duyuruları ve unique olayları yerelleştirilmiş sistem satırına çevrilir.</summary>
     private static (string Sender, string Text) DescribeChat(ChatMessage m) => m.Channel switch
     {
-        ChatChannel.Notice => (L.T("chat.system"), m.Text),
+        ChatChannel.Notice or ChatChannel.ServerNotice or ChatChannel.UniqueNotice => (L.T("chat.system"), m.Text),
         ChatChannel.UniqueSpawn => (L.T("chat.system"), L.F("chat.uniqueSpawn", m.Text)),
         ChatChannel.UniqueKill => (L.T("chat.system"), L.F("chat.uniqueKill", m.SenderName, m.Text)),
         _ => (string.IsNullOrWhiteSpace(m.SenderName) ? "?" : m.SenderName, m.Text ?? ""),

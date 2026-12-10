@@ -1,4 +1,5 @@
 using ProjectNatanz.Core.Config;
+using ProjectNatanz.Core.Data;
 using ProjectNatanz.Core.Network;
 using ProjectNatanz.Core.Platform;
 using ProjectNatanz.Core.Protocol;
@@ -103,7 +104,9 @@ public sealed class ExtraController : IBotModule
     }
 }
 
-/// <summary>Unique spawn ve karakter ölüm sesli uyarıları (bağlıyken hep aktif).</summary>
+public enum AlertKind { UniqueSpawned, ItemPicked }
+
+/// <summary>Unique, toplanan eşya ve karakter ölümü uyarıları (bağlıyken hep aktif).</summary>
 public sealed class AlertController : IBotModule
 {
     private readonly GameState _game;
@@ -112,6 +115,9 @@ public sealed class AlertController : IBotModule
     private readonly Action<string>? _log;
     private readonly Dictionary<uint, long> _announced = new();
     private bool _running;
+
+    /// <summary>Arayüz bildirimi için: tür ve unique / eşya adı.</summary>
+    public event Action<AlertKind, string>? Raised;
 
     public string Name => "Uyarılar";
     public bool AlwaysActiveWhenConnected => true;
@@ -130,6 +136,8 @@ public sealed class AlertController : IBotModule
         _running = true;
         _game.EntitySpawned += OnSpawn;
         _game.MeDied += OnMeDied;
+        _game.UniqueAnnounced += OnUniqueAnnounced;
+        _game.ItemPickedUp += OnItemPickedUp;
     }
 
     public void Stop()
@@ -138,6 +146,24 @@ public sealed class AlertController : IBotModule
         _running = false;
         _game.EntitySpawned -= OnSpawn;
         _game.MeDied -= OnMeDied;
+        _game.UniqueAnnounced -= OnUniqueAnnounced;
+        _game.ItemPickedUp -= OnItemPickedUp;
+    }
+
+    private void OnUniqueAnnounced(string name)
+    {
+        if (!_settings.UniqueAlarms.Contains(name, StringComparer.OrdinalIgnoreCase)) return;
+        _log?.Invoke($"[ALARM] Unique doğdu: {name}");
+        _player.Play(_settings.UniqueSoundPath, _settings.UniqueVolumePercent);
+        Raised?.Invoke(AlertKind.UniqueSpawned, name);
+    }
+
+    private void OnItemPickedUp(ItemInfo item)
+    {
+        if (!_settings.ItemAlarms.Contains(item.AlarmKey, StringComparer.OrdinalIgnoreCase)) return;
+        _log?.Invoke($"[ALARM] Eşya toplandı: {item.DisplayName}");
+        _player.Play(_settings.ItemSoundPath, _settings.ItemVolumePercent);
+        Raised?.Invoke(AlertKind.ItemPicked, item.DisplayName);
     }
 
     private void OnSpawn(Entity e)

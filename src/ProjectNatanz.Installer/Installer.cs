@@ -14,12 +14,16 @@ internal static class Installer
     public const string Title = "Project Natanz Kurulum";
 #endif
 
-    public static int Run()
+    public static int Run(string? requestedDir = null, int waitPid = 0)
     {
         try
         {
+            WaitForExit(waitPid);
             if (!CloseRunningApp()) return 1;
-            string dir = IsUpdate ? FindInstallDir() : InstallPaths.DefaultInstallDir;
+            // Güncelleme botun içinden başlatıldıysa çalışan kurulumun klasörü güncellenir.
+            string dir = !IsUpdate ? InstallPaths.DefaultInstallDir
+                : requestedDir != null && HasInstall(requestedDir) ? requestedDir
+                : FindInstallDir();
             Directory.CreateDirectory(dir);
 
             if (!CopyProgram(dir)) return 1;
@@ -44,6 +48,18 @@ internal static class Installer
         return IsUpdate
             ? $"Project Natanz v{version} güncellemesi tamamlandı!{nl}{nl}Kurulum klasörü: {dir}{nl}Mevcut settings.json ve profiles/ ayarlarınız korundu."
             : $"Project Natanz v{version} kuruldu!{nl}Kurulum klasörü: {dir}{nl}Masaüstüne ve Başlat Menüsüne kısayol eklendi.";
+    }
+
+    /// <summary>Güncellemeyi başlatan botun kendiliğinden kapanmasını bekler (ayarlarını kaydeder).</summary>
+    private static void WaitForExit(int pid)
+    {
+        if (pid <= 0) return;
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            p.WaitForExit(30_000);
+        }
+        catch (ArgumentException) { } // zaten kapanmış
     }
 
     /// <summary>Açık bot süreçlerini (yeni ve eski adlar) kapatır. Kapatılamazsa kullanıcıya bilgi verir.</summary>

@@ -1,5 +1,19 @@
 namespace ProjectNatanz.Core.Data;
 
+public enum AlchemyKind
+{
+    None,
+    MagicTablet,
+    AttrTablet,
+    MagicStone,
+    AttrStone,
+    ImmortalStone,
+    AstralStone,
+    LuckStone,
+    SteadyStone,
+    Other,
+}
+
 public sealed record ItemInfo(
     uint Id,
     string CodeName,
@@ -12,17 +26,34 @@ public sealed record ItemInfo(
 {
     public string DisplayName => !string.IsNullOrWhiteSpace(LocalizedName) ? LocalizedName! : ItemDatabase.PrettyCodeName(CodeName);
 
+    /// <summary>Eşya alarmı anahtarı: ad + SOX türü (erkek / kadın kopyaları tek satır, SOS ayrı).</summary>
+    public string AlarmKey => $"{DisplayName}|{SoxKind}";
+
     public bool IsEquipment => TypeId1 == 3 && TypeId2 == 1;
     public bool IsGold => TypeId1 == 3 && TypeId2 == 3 && TypeId3 == 5 && TypeId4 == 0;
     public bool IsQuestItem => TypeId1 == 3 && TypeId2 == 3 && TypeId3 == 9;
     public bool IsAmmo => TypeId1 == 3 && TypeId2 == 3 && TypeId3 == 4;
     public bool IsElixir => CodeName.Contains("ARCHEMY_REINFORCE_RECIPE", StringComparison.OrdinalIgnoreCase);
-    public bool IsTabletOrStone =>
-        CodeName.Contains("ARCHEMY_ATTRTABLET", StringComparison.OrdinalIgnoreCase) ||
-        CodeName.Contains("ARCHEMY_MAGICTABLET", StringComparison.OrdinalIgnoreCase) ||
-        CodeName.Contains("ARCHEMY_ATTRSTONE", StringComparison.OrdinalIgnoreCase) ||
-        CodeName.Contains("ARCHEMY_MAGICSTONE", StringComparison.OrdinalIgnoreCase) ||
-        CodeName.Contains("ARCHEMY_REINFORCE_PROB_UP", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Simya tableti / taşı türü (gerçek itemdata kod adlarına göre).</summary>
+    public AlchemyKind AlchemyKind
+    {
+        get
+        {
+            bool Has(string part) => CodeName.Contains(part, StringComparison.OrdinalIgnoreCase);
+            if (Has("ARCHEMY_MAGICTABLET")) return AlchemyKind.MagicTablet;
+            if (Has("ARCHEMY_ATTRTABLET")) return AlchemyKind.AttrTablet;
+            if (Has("ARCHEMY_ATTRSTONE")) return AlchemyKind.AttrStone;
+            if (Has("ARCHEMY_MAGICSTONE"))
+            {
+                if (Has("MAGICSTONE_ATHANASIA")) return AlchemyKind.ImmortalStone;
+                if (Has("MAGICSTONE_ASTRAL")) return AlchemyKind.AstralStone;
+                if (Has("MAGICSTONE_LUCK")) return AlchemyKind.LuckStone;
+                if (Has("MAGICSTONE_SOLID")) return AlchemyKind.SteadyStone;
+                return TypeId4 == 1 ? AlchemyKind.MagicStone : AlchemyKind.Other;
+            }
+            return Has("ARCHEMY_REINFORCE_PROB_UP") ? AlchemyKind.Other : AlchemyKind.None;
+        }
+    }
 
     /// <summary>SOX türü: 0=Normal, 1=Seal of Star, 2=Seal of Moon, 3=Seal of Sun.</summary>
     public int SoxKind

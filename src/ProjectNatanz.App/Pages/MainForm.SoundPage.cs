@@ -84,10 +84,21 @@ public sealed partial class MainForm
         otherCard.Add(uniqueBox);
         otherCard.Add(deathBox);
 
+        var uniqueCard = new NCard(L.T("snd.uniqueAlarmCard"), L.T("snd.uniqueAlarmSub"));
+        uniqueCard.Add(UniquePicker(() => _settings.Alerts.UniqueAlarms, L.T("menu.setAlarm"), L.T("menu.removeAlarm")));
+        uniqueCard.Add(Hint(L.T("snd.uniqueAlarmHint")));
+
+        WithInfo(attackCard, "attackAlert");
+        WithInfo(gmCard, "gmRadar");
+        WithInfo(otherCard, "otherAlerts");
+        WithInfo(uniqueCard, "uniqueAlarm");
+
+        WithInfo(masterCard, "volume");
         page.Controls.Add(masterCard);
         page.Controls.Add(attackCard);
         page.Controls.Add(gmCard);
         page.Controls.Add(otherCard);
+        page.Controls.Add(uniqueCard);
         return page;
     }
 

@@ -68,28 +68,52 @@ public sealed class PickupController : IBotModule
         if (item.IsQuestItem) return _settings.PickQuestItems;
         if (item.IsAmmo) return _settings.PickAmmo;
         if (item.IsElixir) return _settings.PickElixirs;
-        if (item.IsTabletOrStone)
+        var alchemy = item.AlchemyKind;
+        if (alchemy != AlchemyKind.None)
         {
-            if (!_settings.PickTablets) return false;
+            if (!WantsAlchemy(alchemy)) return false;
             int d = item.Degree;
-            return d == 0 || _settings.Degrees.Count == 0 || _settings.Degrees.Contains(d);
+            return d == 0 || _settings.AlchemyDegrees.Count == 0 || _settings.AlchemyDegrees.Contains(d);
         }
         if (item.ConsumableKind is ConsumableKind.HpPotion or ConsumableKind.MpPotion or ConsumableKind.VigorPotion
             or ConsumableKind.UniversalPill or ConsumableKind.PurificationPill or ConsumableKind.ReturnScroll)
             return _settings.PickPotions;
-        if (item.IsEquipment)
-        {
-            switch (item.SoxKind)
-            {
-                case 1: return _settings.PickSealOfStar;
-                case 2: return _settings.PickSealOfMoon;
-                case 3: return _settings.PickSealOfSun;
-            }
-            int degree = item.Degree;
-            return _settings.PickNormalEquipment && degree != 0 && _settings.Degrees.Contains(degree);
-        }
-        return false;
+        return item.IsEquipment && MatchesGear(item);
     }
+
+    private bool MatchesGear(ItemInfo item)
+    {
+        // Gruplara girmeyen ekipman (job kıyafeti, avatar vb.): yalnızca SOX olanlar.
+        if (!GearCatalog.TryClassify(item, out string groupId, out string typeKey))
+            return item.SoxKind > 0;
+
+        var group = _settings.GearGroups.FirstOrDefault(g => g.Id == groupId);
+        if (group == null || !group.Types.Contains(typeKey)) return false;
+
+        int degree = item.Degree;
+        bool degreeSelected = degree != 0 && group.Degrees.Contains(degree);
+        bool soxDegreeOk = !group.SoxByDegree || degreeSelected;
+        return item.SoxKind switch
+        {
+            1 => group.SealOfStar && soxDegreeOk,
+            2 => group.SealOfMoon && soxDegreeOk,
+            3 => group.SealOfSun && soxDegreeOk,
+            _ => group.Clean && degreeSelected,
+        };
+    }
+
+    private bool WantsAlchemy(AlchemyKind kind) => kind switch
+    {
+        AlchemyKind.MagicTablet => _settings.PickMagicTablets,
+        AlchemyKind.AttrTablet => _settings.PickAttrTablets,
+        AlchemyKind.MagicStone => _settings.PickMagicStones,
+        AlchemyKind.AttrStone => _settings.PickAttrStones,
+        AlchemyKind.ImmortalStone => _settings.PickImmortalStones,
+        AlchemyKind.AstralStone => _settings.PickAstralStones,
+        AlchemyKind.LuckStone => _settings.PickLuckStones,
+        AlchemyKind.SteadyStone => _settings.PickSteadyStones,
+        _ => _settings.PickOtherAlchemy,
+    };
 
     internal void Tick()
     {

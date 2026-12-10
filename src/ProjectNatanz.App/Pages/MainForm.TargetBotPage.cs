@@ -150,6 +150,8 @@ public sealed partial class MainForm
         mrow.Controls.Add(status.Weight(1.25f, 260));
         masterCard.Add(mrow);
 
+        WithInfo(setCard, "targetBot");
+        WithInfo(masterCard, "targetMasters");
         page.Controls.Add(setCard);
         page.Controls.Add(masterCard);
         return page;
