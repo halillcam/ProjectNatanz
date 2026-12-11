@@ -60,7 +60,7 @@ public sealed class AutoResController : IBotModule
         _game.MyActionResult += OnActionResult;
     }
 
-    private void OnActionResult(bool ok, ushort error)
+    private void OnActionResult(bool ok, ushort error, uint skillId)
     {
         if (!_awaitingResult) return;
         _awaitingResult = false;

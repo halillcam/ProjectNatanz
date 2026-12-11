@@ -8,19 +8,19 @@ Project Natanz, `sro_client.exe` ile oyun sunucusu arasında yerel bir proxy ola
 
 ## İndir
 
-Son sürüm: **v2.2.5** — [sürüm sayfası](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.5) · [tüm sürümler](https://github.com/halillcam/ProjectNatanz/releases)
+Son sürüm: **v2.2.7** — [sürüm sayfası](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.7) · [tüm sürümler](https://github.com/halillcam/ProjectNatanz/releases)
 
 | Sürüm | Sıfır kurulum | Mevcut kurulumu güncelle |
 |---|---|---|
-| **Full (Tam)** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_Full_Setup_v2.2.5.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_Full_Update_v2.2.5.zip) |
-| **NoTS** (Target Support'suz) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_NoTS_Setup_v2.2.5.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_NoTS_Update_v2.2.5.zip) |
+| **Full (Tam)** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_Full_Setup_v2.2.7.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_Full_Update_v2.2.7.zip) |
+| **NoTS** (Target Support'suz) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_NoTS_Setup_v2.2.7.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_NoTS_Update_v2.2.7.zip) |
 
 - **Full (Tam):** Tüm özellikler; **Target Support** (Akıllı Target Enemy tuşu) ve **Target Bot** (master tabanlı hedef alma) sayfaları dahil.
 - **NoTS:** Aynı bot, ama **Target Support ve Target Bot olmadan**: hedef alma sayfaları ve kısayol tuşu yok, GM radarındaki "Target Support'u durdur" seçeneği gizli. Geri kalan her şey (koruma, saldırı, toplama, parti CMD, otomatik res, uyarılar, sohbet…) birebir aynı.
 - **Setup:** İlk kurulum; `%LOCALAPPDATA%\ProjectNatanz` klasörüne kurar, masaüstüne kısayol koyar.
 - **Update:** Mevcut kurulumu bulur, yalnızca programı değiştirir; `settings.json` ve `profiles\` korunur. Update paketiyle Full ve NoTS arasında geçiş yapabilirsin; ayarların aynı kalır.
 
-Zip'i aç, `install.cmd` (Setup) veya `update.cmd` (Update) dosyasını çalıştır. Programı yönetici olarak çalıştır.
+Zip'i aç, içindeki `.exe` dosyasını çalıştır. Programı yönetici olarak çalıştır. v2.2.6'dan itibaren bot yeni sürümü kendisi kontrol eder, sana sorar ve kendini günceller.
 
 ## Sorumluluk reddi
 
@@ -33,16 +33,17 @@ Zip'i aç, `install.cmd` (Setup) veya `update.cmd` (Update) dosyasını çalış
 | Sayfa | İçerik |
 |---|---|
 | Panel | HP/MP/Berserk, seviye, SP, altın, konum + bölge adı, öldürülen mob, bot / client / oyunda geçen süre |
-| Bağlantı | Client yolunu seçince gateway/domain/port'u `Media.pk2`'den otomatik doldurma, hosts / portproxy yönlendirmesi, paket kaydı |
+| Bağlantı | Client yolunu seçince gateway/domain/port'u `Media.pk2`'den otomatik doldurma, hosts / portproxy yönlendirmesi, paket kaydı, çökme veya kopmadan sonra isteğe bağlı oto giriş |
 | Koruma | Çantadaki gerçek potlardan HP/MP/Vigor seçimi, pill, gecikme ve rastgele sapma |
-| Kasılma & Saldırı | Alan merkezi + yarıçap, alandaki tüm moblara kesintisiz saldırı (Party/Unique filtresi), skill/buff rotasyonu, el yakma, Berserk kuralları |
-| Toplama | SOX, derece, tablet/elixir/altın filtreleri, pet veya karakterle toplama, şehir/banka/tamir döngüsü (deneysel) |
+| Kasılma & Saldırı | Alan merkezi + yarıçap, alandaki tüm moblara kesintisiz saldırı (Party/Unique filtresi), skill/buff rotasyonu, el yakma, Berserk kuralları, alana dönüş için yol kaydı |
+| Unique | Aramalı unique listesi, sunucu duyurusunda veya görüş mesafesine girince alarm, kendi skill ve el yakmasıyla unique saldırısı |
+| Toplama | CH / EU silah, zırh ve aksesuar grupları (her birinde derece ve SOS / SOM / SUN), tablet, taş, elixir, altın, eşya alarmı, pet veya karakterle toplama, şehir/banka/tamir döngüsü (deneysel) |
 | Parti & CMD | Sohbetten komut (trace/move/stop/sit/return), komutan listesi |
 | Otomatik Res | Parti üyelerinden hangilerini resleyeceğini seçme, menzile yaklaşıp res atma |
 | Target Support | Akıllı Target Enemy tuşu: rakip takım, korumada olmayan, buff'sız ve düşük canlı rakibi seçer |
 | Target Bot | Master tabanlı hedef alma (1. ve 2. master), hotkey |
-| Sohbet | Oyun içi sohbet: All / PM / Party / Global / Guild / Union filtreleri, arama |
-| Ses & Uyarılar | Oyuncu saldırısı, GM radarı, Unique ve ölüm uyarısı, ana ses seviyesi |
+| Sohbet | Oyun içi sohbet: All / PM / Party / Global / Guild / Union / Duyuru / Unique filtreleri, arama |
+| Ses & Uyarılar | Oyuncu saldırısı, GM radarı, ölüm uyarısı, değiştirilebilen gömülü sesler, ana ses seviyesi |
 | Ekstra | Kale Kalbi / Unique otomatik seçimi, Fake Game Console |
 
 Ayarlar `settings.json` ve karakter başına `profiles/<karakter>.json` dosyalarına otomatik kaydedilir. Arayüz Türkçe, İngilizce ve Arapça (sağdan sola) olarak kullanılabilir.
@@ -58,7 +59,7 @@ Bot istemciye hiçbir şey enjekte etmez; ağ trafiğinin arasında durur, paket
 ## Kurulum ve kullanım
 
 1. [Releases](../../releases) sayfasından son sürümü indir. **Setup** sıfır kurulum, **Update** mevcut kurulumu günceller (ayarlarına dokunmaz). **NoTS** paketleri Target Support'suz sürümdür.
-2. Zip'i aç, `install.cmd` (kurulum) veya `update.cmd` (güncelleme) dosyasını çalıştır. Programı **yönetici olarak** çalıştır (hosts yönlendirmesi için gerekli).
+2. Zip'i aç, içindeki `.exe` dosyasını çalıştır. Programı **yönetici olarak** çalıştır (hosts yönlendirmesi için gerekli).
 3. **Bağlantı** sayfasında `sro_client.exe` yolunu seç; gateway bilgileri otomatik dolar, gerekirse elle düzelt.
 4. **Client Başlat** ile client'ı aç, oyunda giriş yap, ayarları yap, **Botu Başlat**'a bas.
 

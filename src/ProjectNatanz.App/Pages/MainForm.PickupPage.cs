@@ -248,13 +248,11 @@ public sealed partial class MainForm
 
     private Control BuildItemAlarmCard()
     {
-        var al = _settings.Alerts;
         var card = new NCard(L.T("pick.alarmCard"), L.T("pick.alarmCardSub"));
         WithInfo(card, "itemAlarm");
         card.Add(ItemPicker(() => _settings.Alerts.ItemAlarms));
-        card.Add(SoundRow(() => al.ItemSoundPath, v => al.ItemSoundPath = v,
-            () => al.ItemVolumePercent, v => al.ItemVolumePercent = v, L.T("snd.nameItem")));
         card.Add(Hint(L.T("pick.alarmHint")));
+        card.Add(Hint(L.T("snd.where")));
         return card;
     }
 }

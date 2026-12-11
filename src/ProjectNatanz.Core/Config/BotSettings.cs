@@ -14,6 +14,7 @@ public sealed class BotSettings
     public AttackSettings Attack { get; set; } = new();
     public PickupSettings Pickup { get; set; } = new();
     public AlertSettings Alerts { get; set; } = new();
+    public RouteSettings Route { get; set; } = new();
     public ExtraSettings Extra { get; set; } = new();
 
     /// <summary>Arayüz dili (tr / en / ar). Uygulama geneli; karakter profillerine kopyalanmaz.</summary>
@@ -126,5 +127,6 @@ public sealed class BotSettings
         Pickup.EnsureMigrated();
         SettingsCopier.CopyInto(source.Alerts, Alerts);
         SettingsCopier.CopyInto(source.Extra, Extra);
+        SettingsCopier.CopyInto(source.Route, Route);
     }
 }

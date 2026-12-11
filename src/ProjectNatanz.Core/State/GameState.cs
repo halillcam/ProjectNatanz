@@ -38,7 +38,8 @@ public sealed class GameState
     public event Action? EntitiesChanged;
     public event Action<Entity>? EntitySpawned;
     public event Action<Entity>? EntityStateChanged;
-    public event Action<uint, uint>? EntityTargeted;
+    /// <summary>Biri birine skill / saldırı yaptı: caster, hedef, dostça mı (buff, heal, res).</summary>
+    public event Action<uint, uint, bool>? EntityTargeted;
     public event Action<Entity?>? TargetChanged;
     public event Action? PartyChanged;
     public event Action<ChatMessage>? ChatReceived;
@@ -51,7 +52,7 @@ public sealed class GameState
     /// <summary>Kendi karakterimiz öldü.</summary>
     public event Action? MeDied;
     /// <summary>Kendi skill/aksiyon sonucumuz (başarılı mı, hata kodu).</summary>
-    public event Action<bool, ushort>? MyActionResult;
+    public event Action<bool, ushort, uint>? MyActionResult;
 
     public void RaiseCharacterChanged() => CharacterChanged?.Invoke();
     public void RaiseInventoryChanged() => InventoryChanged?.Invoke();
@@ -59,7 +60,8 @@ public sealed class GameState
     public void RaiseEntitiesChanged() => EntitiesChanged?.Invoke();
     public void RaiseEntitySpawned(Entity entity) => EntitySpawned?.Invoke(entity);
     public void RaiseEntityStateChanged(Entity entity) => EntityStateChanged?.Invoke(entity);
-    public void RaiseEntityTargeted(uint casterUniqueId, uint targetUniqueId) => EntityTargeted?.Invoke(casterUniqueId, targetUniqueId);
+    public void RaiseEntityTargeted(uint casterUniqueId, uint targetUniqueId, bool friendly = false) =>
+        EntityTargeted?.Invoke(casterUniqueId, targetUniqueId, friendly);
     public void RaiseTargetChanged(Entity? target) => TargetChanged?.Invoke(target);
     public void RaisePartyChanged() => PartyChanged?.Invoke();
     public void RaiseChatReceived(ChatMessage message) => ChatReceived?.Invoke(message);
@@ -67,7 +69,7 @@ public sealed class GameState
     public void RaiseUniqueAnnounced(string name) => UniqueAnnounced?.Invoke(name);
     public void RaiseItemPickedUp(ItemInfo item) => ItemPickedUp?.Invoke(item);
     public void RaiseMeDied() => MeDied?.Invoke();
-    public void RaiseMyActionResult(bool ok, ushort error) => MyActionResult?.Invoke(ok, error);
+    public void RaiseMyActionResult(bool ok, ushort error, uint skillId = 0) => MyActionResult?.Invoke(ok, error, skillId);
 
     public List<SkillInfo> GetLearnedSkillsSnapshot()
     {

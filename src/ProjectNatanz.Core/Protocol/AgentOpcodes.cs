@@ -7,6 +7,9 @@ public static class AgentOpcodes
     public const ushort ClientActionCommand = 0x7074;
     public const ushort ClientLogout = 0x7005;
     public const ushort ClientMove = 0x7021;
+    public const ushort ClientResurrect = 0x3053;
+    public const ushort ClientTeleport = 0x705A;
+    public const ushort ServerPositionSync = 0xB023;
     public const ushort ClientInventoryOp = 0x7034;
     public const ushort ClientStorageOpen = 0x703C;
     public const ushort ClientRepair = 0x703E;

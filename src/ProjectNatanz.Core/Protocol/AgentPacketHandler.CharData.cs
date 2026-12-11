@@ -76,6 +76,7 @@ public sealed partial class AgentPacketHandler
         me.PvpCape = data.Length > CharDataPvpCapeOffset ? data[CharDataPvpCapeOffset] : (byte)0;
         me.BadStatus = 0;
         me.Position = default;
+        _lastCharData = data;
         _game.InGame = true;
         _myAttackedTargets.Clear();
         lock (_game.BuffLock)

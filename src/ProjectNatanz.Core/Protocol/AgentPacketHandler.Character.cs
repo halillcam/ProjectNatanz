@@ -14,6 +14,25 @@ public sealed partial class AgentPacketHandler
     {
         if (packet.Remaining < 4) return;
         _game.Me.UniqueId = packet.ReadUInt();
+        ReadSpawnPosition();
+    }
+
+    /// <summary>
+    /// Giriş / teleport sonrası konum: karakter verisinde (0x3013) kendi kimliğimizin hemen ardından
+    /// [region u16][x f][z f][y f] gelir (paket kayıtlarıyla doğrulandı).
+    /// </summary>
+    private void ReadSpawnPosition()
+    {
+        var data = _lastCharData;
+        if (data == null) return;
+        Span<byte> id = stackalloc byte[4];
+        BitConverter.TryWriteBytes(id, _game.Me.UniqueId);
+        int at = data.AsSpan().IndexOf(id);
+        if (at < 0 || at + 18 > data.Length) return;
+        var packet = new Packet(0, data: data.AsSpan(at + 4, 14).ToArray());
+        if (ReadFloatPosition(packet) is not { } pos) return;
+        _game.Me.Position = pos;
+        _game.RaiseCharacterChanged();
     }
 
     private void HandleCharStats(Packet packet)

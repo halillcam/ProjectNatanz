@@ -149,11 +149,7 @@ public sealed class GmRadarController : IBotModule
             _recentAlerts[key] = now;
         }
 
-        string soundPath = !string.IsNullOrWhiteSpace(_settings.AlarmSoundPath)
-            ? _settings.AlarmSoundPath
-            : _protectionSettings.PlayerAttackSoundPath;
-
-        _soundPlayer.Play(soundPath, _settings.AlarmVolumePercent);
+        _soundPlayer.Play(_settings.AlarmSoundPath, _settings.AlarmVolumePercent, AlertSound.Gm);
         _log?.Invoke($"[ALARM] Alana Yetkili/GM girdi: {displayNick} ({reason})");
 
         if (_settings.StopTargetSupportOnGm)

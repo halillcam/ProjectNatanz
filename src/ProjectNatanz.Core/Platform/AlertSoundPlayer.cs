@@ -40,12 +40,17 @@ public sealed class AlertSoundPlayer : IDisposable
         _worker.Start();
     }
 
-    public void Play(string? filePath, int volumePercent)
+    /// <summary>
+    /// Kullanıcının dosyasını çalar; seçilmemişse veya bulunamıyorsa uyarının gömülü varsayılanını,
+    /// o da yoksa Windows bip sesini.
+    /// </summary>
+    public void Play(string? filePath, int volumePercent, AlertSound sound)
     {
         int master = Math.Clamp(MasterVolume?.Invoke() ?? 100, 0, 100);
         int vol = Math.Clamp(volumePercent, 0, 100) * master / 100;
         if (vol == 0) return;
-        Enqueue(() => PlayOnWorker(filePath, vol));
+        Enqueue(() => PlayOnWorker(
+            !string.IsNullOrWhiteSpace(filePath) && File.Exists(filePath) ? filePath : DefaultSounds.GetPath(sound), vol));
     }
 
     public void Stop() => Enqueue(() => _mci($"close {Alias}"));

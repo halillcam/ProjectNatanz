@@ -15,6 +15,10 @@ public sealed class PacketLogger : IDisposable
     private readonly object _lock = new();
     private readonly System.Diagnostics.Stopwatch _elapsed = System.Diagnostics.Stopwatch.StartNew();
 
+    /// <summary>Karakter seçilmeden önce içeriği yazılabilen agent client paketleri; diğerleri PIN olabilir.</summary>
+    private static readonly HashSet<ushort> SafeBeforeCharSelect = new() { 0x2001, 0x2002, 0x7007, 0x7001 };
+    private bool _characterSelected;
+
     public string FilePath { get; }
 
     public PacketLogger(string directory)
@@ -34,6 +38,11 @@ public sealed class PacketLogger : IDisposable
 
         // Gateway'de client'ın gönderdiği her şey hesap bilgisi taşıyabilir (login, 2. şifre, captcha).
         bool redact = Redacted.Contains(packet.Opcode) || (sessionName == "Gateway" && source == PacketSource.Client);
+        if (sessionName == "Agent" && source == PacketSource.Client)
+        {
+            if (packet.Opcode == 0x7001) _characterSelected = true;
+            else if (!_characterSelected && !SafeBeforeCharSelect.Contains(packet.Opcode)) redact = true;
+        }
         if (redact)
         {
             sb.AppendLine(" [içerik gizlendi]");

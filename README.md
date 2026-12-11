@@ -8,19 +8,19 @@ Project Natanz sits as a local proxy between `sro_client.exe` and the game serve
 
 ## Download
 
-Latest version: **v2.2.5** — [release page](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.5) · [all releases](https://github.com/halillcam/ProjectNatanz/releases)
+Latest version: **v2.2.7** — [release page](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.7) · [all releases](https://github.com/halillcam/ProjectNatanz/releases)
 
 | Edition | Fresh install | Update an existing install |
 |---|---|---|
-| **Full** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_Full_Setup_v2.2.5.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_Full_Update_v2.2.5.zip) |
-| **NoTS** (without Target Support) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_NoTS_Setup_v2.2.5.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.5/ProjectNatanz_NoTS_Update_v2.2.5.zip) |
+| **Full** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_Full_Setup_v2.2.7.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_Full_Update_v2.2.7.zip) |
+| **NoTS** (without Target Support) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_NoTS_Setup_v2.2.7.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_NoTS_Update_v2.2.7.zip) |
 
 - **Full:** every feature, including the **Target Support** page (Smart Target Enemy key) and the **Target Bot** page (master-based targeting).
 - **NoTS:** the same bot **without** Target Support and Target Bot: no targeting pages, no targeting hotkey, and the GM radar's "stop Target Support" option is hidden. Everything else (protection, attack, pickup, party CMD, Auto-Res, alerts, chat…) is identical.
 - **Setup:** first-time install into `%LOCALAPPDATA%\ProjectNatanz` with a desktop shortcut.
 - **Update:** finds your existing install and replaces only the program; your `settings.json` and `profiles\` are kept. You can switch between Full and NoTS with an Update package; settings stay the same.
 
-Unzip the package and run `install.cmd` (Setup) or `update.cmd` (Update). Run the program as administrator.
+Unzip the package and run the `.exe` inside. Run the program as administrator. From v2.2.6 on the bot checks for new releases itself, asks you, and updates in place.
 
 ## Disclaimer
 
@@ -33,16 +33,17 @@ Unzip the package and run `install.cmd` (Setup) or `update.cmd` (Update). Run th
 | Page | What it does |
 |---|---|
 | Dashboard | HP/MP/Berserk, level, SP, gold, position + region name, kills, bot / client / in-game time |
-| Connection | Auto-fills gateway/domain/port from `Media.pk2` when you pick the client, hosts / portproxy redirect, packet log |
+| Connection | Auto-fills gateway/domain/port from `Media.pk2` when you pick the client, hosts / portproxy redirect, packet log, optional auto login after a crash or disconnect |
 | Protection | HP/MP/Vigor potions picked from the real inventory, pills, delays with random jitter |
-| Training & Attack | Area center + radius, continuous attack on every mob in the area (Party/Unique filters), skill/buff rotation, imbue, Berserk rules |
-| Pickup | SOX, degree, tablet/elixir/gold filters, pickup with pet or character, town/bank/repair loop (experimental) |
+| Training & Attack | Area center + radius, continuous attack on every mob in the area (Party/Unique filters), skill/buff rotation, imbue, Berserk rules, recorded path back to the area |
+| Unique | Searchable unique list, alarm on server announcement or when one is in view, unique attack with its own skills and imbue |
+| Pickup | CH / EU weapon, armor and accessory groups (each with degree and SOS / SOM / SUN), tablets, stones, elixir, gold, item alarm, pickup with pet or character, town/bank/repair loop (experimental) |
 | Party & CMD | Chat commands (trace/move/stop/sit/return), commander list |
 | Auto-Res | Choose which party members this bot resurrects; walks into range and casts |
 | Target Support | Smart Target Enemy key: picks the best enemy (opposing team, not protected, unbuffed, low HP) |
 | Target Bot | Master based targeting (primary and backup master), hotkey |
-| Chat | In-game chat with All / PM / Party / Global / Guild / Union filters and search |
-| Sounds & Alerts | Player-attack alert, GM radar, Unique and death alerts, master volume |
+| Chat | In-game chat with All / PM / Party / Global / Guild / Union / Notice / Unique filters and search |
+| Sounds & Alerts | Player-attack alert, GM radar, death alert, built-in sounds you can replace, master volume |
 | Extra | Fortress Heart / Unique auto-select, Fake Game Console |
 
 Settings are saved automatically to `settings.json` and per character to `profiles/<character>.json`. The UI is available in Turkish, English and Arabic (RTL).
@@ -58,7 +59,7 @@ The bot injects nothing into the client. It sits in the network path, decodes pa
 ## Install and use
 
 1. Download the latest build from [Releases](../../releases). **Setup** is a fresh install, **Update** upgrades an existing install (keeps your settings). **NoTS** packages are the Target Support-free edition.
-2. Unzip, then run `install.cmd` (setup) or `update.cmd` (update). Run the program **as administrator** (needed for the hosts redirect).
+2. Unzip, then run the `.exe` inside. Run the program **as administrator** (needed for the hosts redirect).
 3. On the **Connection** page pick your `sro_client.exe`; gateway details are filled in automatically, fix them by hand if needed.
 4. Press **Start Client**, log in, adjust the settings and press **Start Bot**.
 

@@ -10,7 +10,8 @@ public sealed record SkillInfo(
     bool RequiresTarget = true,
     bool IsAttack = false,
     bool IsBuff = false,
-    int RangeUnits = 0)
+    int RangeUnits = 0,
+    bool IsFriendly = false)
 {
     /// <summary>Hiçbir skill tablosunda bulunamayan, yalnızca kimliği bilinen skill (anahtarsız sürümler).</summary>
     public bool IsUnknown => CodeName.Length > 6 && CodeName.StartsWith("SKILL_", StringComparison.Ordinal) && char.IsDigit(CodeName[6]);

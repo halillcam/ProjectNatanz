@@ -28,4 +28,5 @@ public sealed class LoginSettings
     public bool MonitorClientPorts { get; set; }
     /// <summary>Oyundan "Çıkış" sonrası takılı kalan (beyaz ekran) sro_client.exe sürecini otomatik kapat.</summary>
     public bool AutoCloseClientOnExit { get; set; } = true;
+    public AutoLoginSettings AutoLogin { get; set; } = new();
 }

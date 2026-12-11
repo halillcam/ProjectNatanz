@@ -91,9 +91,10 @@ public sealed class ProtectionController : IBotModule
         _lastAlertMs = 0;
     }
 
-    private void OnEntityTargeted(uint casterUid, uint targetUid)
+    private void OnEntityTargeted(uint casterUid, uint targetUid, bool friendly)
     {
-        if (!_running || !_settings.AlertOnPlayerAttack || !_isConnected())
+        // Buff / heal / res, kimden gelirse gelsin saldırı değildir.
+        if (friendly || !_running || !_settings.AlertOnPlayerAttack || !_isConnected())
             return;
 
         if (_game.Me.UniqueId == 0 || targetUid != _game.Me.UniqueId || casterUid == _game.Me.UniqueId)
@@ -104,7 +105,7 @@ public sealed class ProtectionController : IBotModule
             return; // Mob saldırılarında çalma
 
         if (_game.IsPartyMember(attacker.Name))
-            return; // Parti içi buff/heal saldırı değildir
+            return; // Parti üyeleri için uyarı yok
 
         long now = Environment.TickCount64;
         if (now - _lastAlertMs < AlertCooldownMs)
@@ -112,7 +113,7 @@ public sealed class ProtectionController : IBotModule
         _lastAlertMs = now;
 
         _log?.Invoke($"[Uyarı] Oyuncu saldırısı tespit edildi: {attacker.Name} (UID 0x{casterUid:X8})!");
-        _soundPlayer.Play(_settings.PlayerAttackSoundPath, _settings.AlertVolumePercent);
+        _soundPlayer.Play(_settings.PlayerAttackSoundPath, _settings.AlertVolumePercent, AlertSound.PlayerAttack);
     }
 
     internal void Tick()

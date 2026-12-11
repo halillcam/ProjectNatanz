@@ -24,7 +24,7 @@ Launch / Platform: işletim sistemi ile konuşan altyapı (hosts, portproxy, pkt
 | `Protocol/` | Opcode tablosu (`AgentOpcodes`), istemci paket üreticileri (`GamePackets`), sunucu paket ayrıştırıcıları: `AgentPacketHandler.*.cs` (CharData, Spawn, Party, Chat, Character, Combat, Inventory), `SpawnParser`, `ItemParser` |
 | `State/` | Oyun durumu: `GameState`, `Character`, `Entity`, `InventoryItem`, `PartyMember`, `Position`, `ChatMessage` |
 | `Data/` | Media.pk2 verisi: `ItemDatabase` (pk2 okuma, skilldata enc çözme), `ItemInfo`, `SkillInfo`, `CharacterObjInfo`, gömülü `skilldata_enc.key` |
-| `Modules/` | Bot modülleri (`IBotModule`): Koruma, Saldırı, Toplama, Şehir döngüsü, Parti CMD, Otomatik Res, Target Bot (`TargetSupportController`), Target Support (`Targeting/`), GM radarı, Ekstra; `BotEngine` |
+| `Modules/` | Bot modülleri (`IBotModule`): Koruma, Saldırı, Toplama, Şehir döngüsü, Alana dönüş (`ReturnToAreaController`), Oto giriş (`AutoLogin/`), Parti CMD, Otomatik Res, Target Bot (`TargetSupportController`), Target Support (`Targeting/`), GM radarı, Ekstra; `BotEngine` |
 | `Config/` | `settings.json` / `profiles/*.json` POCO'ları (sınıf başına bir dosya; JSON şekli sabit) |
 | `Launch/` | Client başlatma, client penceresi, Fake Console yaması |
 | `Platform/` | hosts / portproxy yönlendirme, TCP port izleme (pktmon), harici bağlantı denetimi, global hotkey, uyarı sesi |
@@ -60,4 +60,4 @@ Launch / Platform: işletim sistemi ile konuşan altyapı (hosts, portproxy, pkt
 `-p:Mode=Setup|Update` çıktı adını (`ProjectNatanz_Setup.exe` / `ProjectNatanz_Update.exe`) ve davranışı belirler; `-p:PayloadDir=<klasör>` yük dosyalarının (depo dışı) klasörüdür.
 Update mevcut kurulumu kısayollardan ve `%LOCALAPPDATA%` klasörlerinden bulur; `settings.json`, `profiles\` ve `backup\` asla değiştirilmez.
 Test için `NATANZ_INSTALLER_SANDBOX=<klasör>` tüm yolları o klasöre taşır (süreç kapatma, açılış ve mesaj kutusu kapalı).
-Sürümde `skilldata_enc.key` dosyası derlemeden önce klasörden çıkarılır (anahtarsız yayın).
+Sürüm paketleri `skilldata_enc.key` klasördeyken derlenir (anahtar gömülür); dosya git-ignore'dadır, depoya asla eklenmez.

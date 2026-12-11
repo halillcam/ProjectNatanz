@@ -378,7 +378,7 @@ public sealed class TargetSupportController : IBotModule
         return (entity, true, "CANLI");
     }
 
-    private void OnEntityTargeted(uint casterUid, uint targetUid)
+    private void OnEntityTargeted(uint casterUid, uint targetUid, bool friendly)
     {
         if (targetUid == 0 || casterUid == 0 || targetUid == casterUid)
             return;

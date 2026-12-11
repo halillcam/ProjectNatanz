@@ -14,7 +14,11 @@ public sealed partial class AgentPacketHandler
     private readonly GameState _game;
     private readonly Func<ItemDatabase?>? _getItemDb;
     private readonly Dictionary<uint, uint> _recentCasts = new();
+    /// <summary><see cref="_recentCasts"/> içindeki buff / heal kullanımları.</summary>
+    private readonly HashSet<uint> _friendlyCasts = new();
     private MemoryStream? _charDataBuffer;
+    /// <summary>Son karakter verisi; kendi kimliğimiz (0x3020) gelince içindeki konum okunur.</summary>
+    private byte[]? _lastCharData;
     private MemoryStream? _groupSpawnBuffer;
     private byte _groupSpawnMode;
     private ushort _groupSpawnCount;
@@ -40,6 +44,7 @@ public sealed partial class AgentPacketHandler
         _groupSpawnMode = 0;
         _groupSpawnCount = 0;
         _recentCasts.Clear();
+        _friendlyCasts.Clear();
     }
 
     public Packet? Handle(ProxySession session, PacketSource source, Packet packet)
@@ -128,6 +133,10 @@ public sealed partial class AgentPacketHandler
 
             case ServerEntityState:
                 HandleEntityState(packet);
+                break;
+
+            case ServerPositionSync:
+                HandlePositionSync(packet);
                 break;
 
             case ServerEntityMove:

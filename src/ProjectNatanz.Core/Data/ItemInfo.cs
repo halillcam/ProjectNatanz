@@ -114,6 +114,8 @@ public sealed record ItemInfo(
             {
                 return ConsumableKind.ReturnScroll;
             }
+            if (TypeId3 == 3 && TypeId4 == 3)
+                return ConsumableKind.ReverseScroll;
             return ConsumableKind.None;
         }
     }

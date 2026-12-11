@@ -97,6 +97,7 @@ public sealed partial class MainForm
         WithInfo(gwCard, "gateway");
         WithInfo(optCard, "connOptions");
         page.Controls.Add(clientCard);
+        page.Controls.Add(BuildAutoLoginCard());
         page.Controls.Add(bar);
         page.Controls.Add(advanced);
         return page;

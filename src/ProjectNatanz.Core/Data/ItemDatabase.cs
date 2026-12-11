@@ -26,6 +26,11 @@ public sealed class ItemDatabase
     public bool TryGet(uint refItemId, out ItemInfo info) => _items.TryGetValue(refItemId, out info!);
     public bool TryGetCharacter(uint refObjId, out CharacterObjInfo info) => _characters.TryGetValue(refObjId, out info!);
     public bool TryGetResSkill(uint skillId, out SkillInfo info) => _resSkills.TryGetValue(skillId, out info!);
+    private readonly List<ReverseMapPoint> _reverseMapPoints = new();
+
+    /// <summary>Reverse Return Scroll harita noktaları.</summary>
+    public IReadOnlyList<ReverseMapPoint> ReverseMapPoints => _reverseMapPoints;
+
     public bool TryGetSkill(uint skillId, out SkillInfo info) => _skills.TryGetValue(skillId, out info!);
     public int SkillCount => _skills.Count;
 
@@ -200,6 +205,9 @@ public sealed class ItemDatabase
             ParseCharacterDataText(text, db._characters, nameMap);
         }
 
+        if (dir.TryGetValue("refoptionalteleport.txt", out var reverseEntry) && reverseEntry.Type == 2)
+            ParseReverseMapPoints(DecodeText(ReadEntry(reverseEntry.Pos, reverseEntry.Size)), db._reverseMapPoints);
+
         if (dir.TryGetValue("textzonename.txt", out var zoneEntry) && zoneEntry.Type == 2 &&
             TryDecodePlainText(ReadEntry(zoneEntry.Pos, zoneEntry.Size), out string zoneText))
         {
@@ -278,6 +286,21 @@ public sealed class ItemDatabase
         using var ms = new MemoryStream();
         s.CopyTo(ms);
         return ms.ToArray();
+    }
+
+    /// <summary>refoptionalteleport.txt: <c>1, id, ad, SN, regionId, x, yükseklik, y, ...</c></summary>
+    private static void ParseReverseMapPoints(string text, List<ReverseMapPoint> target)
+    {
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var cols = rawLine.TrimEnd('\r').Split('\t');
+            if (cols.Length < 8 || cols[0] != "1") continue;
+            if (!uint.TryParse(cols[1], out uint id) || !int.TryParse(cols[4], out int region) ||
+                !int.TryParse(cols[5], out int x) || !int.TryParse(cols[6], out int z) || !int.TryParse(cols[7], out int y))
+                continue;
+            ushort r = unchecked((ushort)region);
+            target.Add(new ReverseMapPoint(id, new State.Position((byte)r, (byte)(r >> 8), x, y, z)));
+        }
     }
 
     /// <summary>
@@ -426,7 +449,7 @@ public sealed class ItemDatabase
             bool selectDeadBody = false;
             byte activity = 2;
             int range = 0;
-            bool targetRequired = false, groupSelf = false, groupAlly = false, groupParty = false, enemyMob = false;
+            bool targetRequired = false, groupSelf = false, groupAlly = false, groupParty = false, enemyMob = false, enemyPlayer = false;
             bool hasCreatorByte = false;
             bool valid = true;
 
@@ -471,6 +494,9 @@ public sealed class ItemDatabase
                         break;
                     case 29:
                         enemyMob = field.Length == 1 && field[0] == '1';
+                        break;
+                    case 30:
+                        enemyPlayer = field.Length == 1 && field[0] == '1';
                         break;
                     case 33:
                         // _RefSkill.TargetEtc_SelectDeadBody = 1 (canlandırma skillerine özgü bayrak)
@@ -536,7 +562,9 @@ public sealed class ItemDatabase
                 bool isAttack = targetRequired && enemyMob;
                 bool isBuff = !isRes && !enemyMob && (!targetRequired || groupSelf || groupAlly || groupParty);
                 allSkills[id] = new SkillInfo(id, codeName, cooldown == 0 ? 1000u : cooldown, IsResSkill: isRes, IsGroupRes: isRes && !targetRequired,
-                    LocalizedName: localizedName, RequiresTarget: targetRequired, IsAttack: isAttack, IsBuff: isBuff, RangeUnits: range);
+                    LocalizedName: localizedName, RequiresTarget: targetRequired, IsAttack: isAttack, IsBuff: isBuff, RangeUnits: range,
+                    // Düşmana kullanılamayan skill (buff, heal, res, cure) saldırı sayılmaz.
+                    IsFriendly: !enemyMob && !enemyPlayer);
             }
         }
     }

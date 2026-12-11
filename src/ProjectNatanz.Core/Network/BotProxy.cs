@@ -40,6 +40,9 @@ public sealed class BotProxy : IDisposable
     /// <summary>Agent client → sunucu paketleri için tutma/değiştirme kancası.</summary>
     public IClientPacketInterceptor? AgentClientInterceptor { get; set; }
 
+    /// <summary>Botun client'ının gateway paketlerini görür (oto giriş); paketi değiştirmez.</summary>
+    public Action<ProxySession, PacketSource, Packet>? GatewayWatcher { get; set; }
+
     /// <summary>
     /// Botun başlattığı client'ın PID'i (0 = bilinmiyor). Başka süreçlerden gelen bağlantılar bota bağlanmaz,
     /// gerçek sunucuya işlenmeden aktarılır (aynı anda açık ikinci bot / oyun client'ı çalışmaya devam eder).
@@ -93,7 +96,11 @@ public sealed class BotProxy : IDisposable
                 GracefulCloseMessage = "[Gateway] Giriş oturumu tamamlandı.",
                 // Diğer client'ların da agent'a bu proxy üzerinden gelmesi için login cevabı herkes için yeniden yazılır.
                 PacketHandler = HandleGatewayPacket,
-                PacketObserver = own ? (s, src, p) => PacketLogger?.Log(s.Name, src, p) : null,
+                PacketObserver = own ? (s, src, p) =>
+                {
+                    PacketLogger?.Log(s.Name, src, p);
+                    GatewayWatcher?.Invoke(s, src, p.Clone());
+                } : null,
             };
             if (own)
             {

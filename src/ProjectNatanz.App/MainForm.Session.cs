@@ -21,7 +21,8 @@ public sealed partial class MainForm
     /// Yeni oturum başlatır: önceki proxy / yönlendirmeleri kapatır, yerel gateway + agent proxy'sini,
     /// isteğe bağlı portproxy ve hosts yönlendirmesini açar, ardından client'ı arka planda başlatır.
     /// </summary>
-    private void StartBot()
+    /// <param name="byUser">False: oto giriş yeniden açıyor (deneme sayacı korunur).</param>
+    private void StartBot(bool byUser = true)
     {
         if (_clientLaunching || _clientWindow.IsClientRunning())
             return;
@@ -31,6 +32,7 @@ public sealed partial class MainForm
             return;
 
         ResetSession();
+        _autoLogin.OnClientLaunching(byUser);
         var agentHandler = CreateAgentHandler();
 
         int localGatewayPort = login.UsePortProxy ? login.LocalGatewayPort : login.GatewayPort;
@@ -97,7 +99,14 @@ public sealed partial class MainForm
 
         _proxy = new BotProxy(login.GatewayHost, login.GatewayPort, localGatewayPort, login.LocalAgentPort, redirectedDomain)
         {
-            AgentPacketHandler = agentHandler.Handle,
+            AgentPacketHandler = (session, source, packet) =>
+            {
+                var forwarded = _autoLogin.OnAgentPacket(session, source, packet);
+                if (source == PacketSource.Client)
+                    _returnToArea.OnClientPacket(forwarded);
+                return agentHandler.Handle(session, source, forwarded);
+            },
+            GatewayWatcher = _autoLogin.OnGatewayPacket,
             OwnerPid = () => _clientWindow.ClientPid,
 #if !NO_TARGET_SUPPORT
             AgentClientInterceptor = _smartTarget.Interceptor,
@@ -130,6 +139,8 @@ public sealed partial class MainForm
 
     private void OnAgentDisconnected(AgentPacketHandler agentHandler)
     {
+        bool botWasRunning = _engine.IsRunning;
+        bool userExit = _exitRequested;
         _game.InGame = false;
         _inGameSince = null;
         _engine.OnAgentDisconnected();
@@ -137,6 +148,7 @@ public sealed partial class MainForm
         _gmRadar.ResetCooldowns();
         agentHandler.Reset();
         RunOnUi(() => SetConnectionStatus(L.T("conn.disconnected"), Theme.Error));
+        _autoLogin.OnDisconnected(userExit, botWasRunning);
 
         if (_exitRequested && _settings.Login.AutoCloseClientOnExit)
         {

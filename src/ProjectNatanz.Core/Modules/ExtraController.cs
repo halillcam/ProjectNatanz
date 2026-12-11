@@ -154,7 +154,7 @@ public sealed class AlertController : IBotModule
     {
         if (!_settings.UniqueAlarms.Contains(name, StringComparer.OrdinalIgnoreCase)) return;
         _log?.Invoke($"[ALARM] Unique doğdu: {name}");
-        _player.Play(_settings.UniqueSoundPath, _settings.UniqueVolumePercent);
+        _player.Play(_settings.UniqueSoundPath, _settings.UniqueVolumePercent, AlertSound.Unique);
         Raised?.Invoke(AlertKind.UniqueSpawned, name);
     }
 
@@ -162,7 +162,7 @@ public sealed class AlertController : IBotModule
     {
         if (!_settings.ItemAlarms.Contains(item.AlarmKey, StringComparer.OrdinalIgnoreCase)) return;
         _log?.Invoke($"[ALARM] Eşya toplandı: {item.DisplayName}");
-        _player.Play(_settings.ItemSoundPath, _settings.ItemVolumePercent);
+        _player.Play(_settings.ItemSoundPath, _settings.ItemVolumePercent, AlertSound.Item);
         Raised?.Invoke(AlertKind.ItemPicked, item.DisplayName);
     }
 
@@ -176,14 +176,14 @@ public sealed class AlertController : IBotModule
             _announced[e.UniqueId] = now;
         }
         _log?.Invoke($"[Uyarı] Alanda Unique belirdi: {e.Name}");
-        _player.Play(_settings.UniqueSoundPath, _settings.UniqueVolumePercent);
+        _player.Play(_settings.UniqueSoundPath, _settings.UniqueVolumePercent, AlertSound.Unique);
     }
 
     private void OnMeDied()
     {
         if (!_settings.DeathAlert) return;
         _log?.Invoke("[ALARM] Karakter öldü!");
-        _player.Play(_settings.DeathSoundPath, _settings.DeathVolumePercent);
+        _player.Play(_settings.DeathSoundPath, _settings.DeathVolumePercent, AlertSound.Death);
     }
 
     public void Dispose() => Stop();

@@ -3,6 +3,7 @@ using ProjectNatanz.Core.Config;
 using ProjectNatanz.Core.Data;
 using ProjectNatanz.Core.Launch;
 using ProjectNatanz.Core.Modules;
+using ProjectNatanz.Core.Modules.AutoLogin;
 using ProjectNatanz.Core.Modules.Targeting;
 using ProjectNatanz.Core.Network;
 using ProjectNatanz.Core.Platform;
@@ -35,6 +36,8 @@ public sealed partial class MainForm : Form
     private readonly AttackController _attack;
     private readonly PickupController _pickup;
     private readonly TownLoopController _townLoop;
+    private readonly ReturnToAreaController _returnToArea;
+    private readonly AutoLoginController _autoLogin;
     private readonly ExtraController _extra;
     private readonly AlertController _alerts;
     private readonly ClientWindowHelper _clientWindow = new();
@@ -111,10 +114,17 @@ public sealed partial class MainForm : Form
         _extra = new ExtraController(_game, _settings.Extra, () => _proxy, AppendLog);
         _alerts = new AlertController(_game, _settings.Alerts, _soundPlayer, AppendLog);
         _alerts.Raised += OnAlertRaised;
+        _returnToArea = CreateReturnToArea();
+        _autoLogin = CreateAutoLogin();
         _clientWindow.ClientPath = () => _settings.Login.ClientPath;
-        _attack.IsPaused = () => _pickup.IsCharacterBusy || _townLoop.IsBusy;
-        _pickup.IsPaused = () => _townLoop.IsBusy;
-        _townLoop.Finished += _ => RunOnUi(() => _engine.StopAutomation());
+        _attack.IsPaused = () => _pickup.IsCharacterBusy || _townLoop.IsBusy || _returnToArea.IsBusy;
+        _pickup.IsPaused = () => _townLoop.IsBusy || _returnToArea.IsBusy;
+        // Alana dönüş açıksa ve şehir işi gerçekten çözüldüyse bot çalışmaya devam edip alana döner.
+        _townLoop.Finished += _ => RunOnUi(() =>
+        {
+            if (!_settings.Route.ReturnEnabled || _townLoop.NeedsTown)
+                _engine.StopAutomation();
+        });
 
         _gmRadar = new GmRadarController(
             _game,
@@ -140,6 +150,7 @@ public sealed partial class MainForm : Form
         _engine.RegisterModule(_attack);
         _engine.RegisterModule(_pickup);
         _engine.RegisterModule(_townLoop);
+        _engine.RegisterModule(_returnToArea);
         _engine.RegisterModule(_extra);
 
         _trayIcon = BuildTrayIcon();
@@ -184,6 +195,7 @@ public sealed partial class MainForm : Form
         FormClosing += (_, _) =>
         {
             SaveSettings(manual: false);
+            _autoLogin.Dispose();
             _uiTimer.Stop();
             _updateTimer.Stop();
             _clientWindow.EnsureVisible();

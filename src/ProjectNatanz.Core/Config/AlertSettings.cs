@@ -17,6 +17,9 @@ public sealed class AlertSettings
     public List<string> ItemAlarms { get; set; } = new();
     public string ItemSoundPath { get; set; } = "";
     public int ItemVolumePercent { get; set; } = 90;
+    /// <summary>Alana dönülemedi / oto giriş vazgeçti alarmı.</summary>
+    public string RouteSoundPath { get; set; } = "";
+    public int RouteVolumePercent { get; set; } = 90;
 
     public int Effective(int perAlertPercent) =>
         Math.Clamp(perAlertPercent, 0, 100) * Math.Clamp(MasterVolumePercent, 0, 100) / 100;

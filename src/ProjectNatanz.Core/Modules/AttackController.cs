@@ -10,6 +10,7 @@ namespace ProjectNatanz.Core.Modules;
 /// mBot tarzı kesintisiz saldırı: kasılma alanındaki tüm moblara (Party/Unique filtreleri hariç) vurur.
 /// Bir skill gönderildikten sonra sunucu yanıtı (0xB070) gelir gelmez sıradaki hazır skill gönderilir;
 /// cooldown'daki skiller atlanır, hiçbiri hazır değilse normal vuruş yapılır.
+/// Cooldown sunucunun kabul ettiği andan sayılır; reddedilen skill hazır sayılmaya devam eder.
 /// El yakma (imbue) skili her saldırıdan önce aktif değilse yenilenir.
 /// </summary>
 public sealed class AttackController : IBotModule
@@ -24,7 +25,12 @@ public sealed class AttackController : IBotModule
     private readonly Action<Packet> _send;
     private readonly Action<string>? _log;
     private readonly Timer _timer;
+    /// <summary>Cooldown yalnızca sunucu skili kabul edince (0xB070) başlar: skillId → kabul anı.</summary>
     private readonly Dictionary<uint, long> _lastCastBySkill = new();
+    /// <summary>Reddedilen / yanıtsız kalan skill: kısa süre sonra yeniden denenir (cooldown harcanmaz).</summary>
+    private readonly Dictionary<uint, (long Until, int Failures)> _retryBySkill = new();
+    private const int RetryStepMs = 250;
+    private const int MaxRetryMs = 3000;
     private readonly Dictionary<uint, long> _blacklist = new();
     private readonly object _sync = new();
     private int _ticking;
@@ -69,7 +75,7 @@ public sealed class AttackController : IBotModule
         _castPending = false;
     }
 
-    private void OnActionResult(bool ok, ushort error)
+    private void OnActionResult(bool ok, ushort error, uint skillId)
     {
         if (!_active) return;
         long now = Environment.TickCount64;
@@ -78,11 +84,19 @@ public sealed class AttackController : IBotModule
             if (ok)
             {
                 _lastProgressMs = now;
+                if (skillId != 0)
+                {
+                    // Geç gelen onaylar ve elle kullanılan skiller de cooldown'u başlatır.
+                    _lastCastBySkill[skillId] = now;
+                    _retryBySkill.Remove(skillId);
+                }
+                // Araya giren normal vuruş yanıtı bekleyen skili onaylamaz.
+                if (_pendingSkillId != 0 && skillId != _pendingSkillId) return;
             }
             else if (_pendingSkillId != 0)
             {
-                // Reddedilen skill (cooldown / MP / mesafe): kısa süre atla, sıradakine hemen geç.
-                _lastCastBySkill[_pendingSkillId] = now;
+                // Reddedilen skill (hedef öldü / önceki animasyon / MP / mesafe): cooldown başlamadı.
+                DelayRetry(_pendingSkillId, now);
             }
             _castPending = false;
             _pendingSkillId = 0;
@@ -90,6 +104,13 @@ public sealed class AttackController : IBotModule
         }
         // Yanıt gelir gelmez sıradaki skill (mBot gibi bekleme yok).
         ThreadPool.QueueUserWorkItem(_ => Tick());
+    }
+
+    /// <summary>Art arda başarısız oldukça bekleme uzar (250 ms … 3 sn). <see cref="_sync"/> altında çağrılır.</summary>
+    private void DelayRetry(uint skillId, long now)
+    {
+        int failures = _retryBySkill.TryGetValue(skillId, out var r) ? r.Failures + 1 : 1;
+        _retryBySkill[skillId] = (now + Math.Min(MaxRetryMs, RetryStepMs * failures), failures);
     }
 
     public Position Center =>
@@ -117,8 +138,14 @@ public sealed class AttackController : IBotModule
             return _game.LearnedSkills.TryGetValue(id, out var s) ? s : null;
     }
 
-    private bool IsReady(uint id, SkillInfo skill, long now, long minCooldown) =>
-        !_lastCastBySkill.TryGetValue(id, out long last) || now - last >= Math.Max(minCooldown, skill.CooldownMs);
+    private bool IsReady(uint id, SkillInfo skill, long now, long minCooldown)
+    {
+        lock (_sync)
+        {
+            if (_retryBySkill.TryGetValue(id, out var r) && now < r.Until) return false;
+            return !_lastCastBySkill.TryGetValue(id, out long last) || now - last >= Math.Max(minCooldown, skill.CooldownMs);
+        }
+    }
 
     private void Cast(uint skillId, uint targetUid, long now)
     {
@@ -128,7 +155,6 @@ public sealed class AttackController : IBotModule
             _pendingSkillId = skillId;
             _castSentMs = now;
         }
-        _lastCastBySkill[skillId] = now;
         _send(GamePackets.CastSkill(skillId, targetUid));
     }
 
@@ -145,8 +171,13 @@ public sealed class AttackController : IBotModule
             long now = Environment.TickCount64;
             lock (_sync)
             {
-                if (_castPending && now - _castSentMs < CastTimeoutMs) return;
-                _castPending = false;
+                if (_castPending)
+                {
+                    if (now - _castSentMs < CastTimeoutMs) return;
+                    if (_pendingSkillId != 0) DelayRetry(_pendingSkillId, now);
+                    _pendingSkillId = 0;
+                    _castPending = false;
+                }
                 if (now - _resultMs < Math.Max(0, _settings.AfterSkillDelayMs)) return;
             }
 
@@ -219,9 +250,12 @@ public sealed class AttackController : IBotModule
             }
 
             // 4. El yakma (imbue)
-            if (_settings.ImbueSkillId != 0 && now - _lastImbueMs > 800)
+            uint imbueId = unique != null && _settings.UniqueImbueSkillId != 0
+                ? _settings.UniqueImbueSkillId
+                : _settings.ImbueSkillId;
+            if (imbueId != 0 && now - _lastImbueMs > 800)
             {
-                var imbue = Learned(_settings.ImbueSkillId);
+                var imbue = Learned(imbueId);
                 if (imbue != null && !_game.HasActiveBuff(imbue.Id) && IsReady(imbue.Id, imbue, now, 1000))
                 {
                     _lastImbueMs = now;

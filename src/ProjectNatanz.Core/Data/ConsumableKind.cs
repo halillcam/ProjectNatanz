@@ -9,4 +9,5 @@ public enum ConsumableKind
     UniversalPill,
     PurificationPill,
     ReturnScroll,
+    ReverseScroll,
 }

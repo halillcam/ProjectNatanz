@@ -171,6 +171,28 @@ public sealed partial class AgentPacketHandler
         }
     }
 
+    /// <summary>0xB023: durma / konum düzeltme [uid][region u16][x f][z f][y f][açı u16]. Yalnızca kendi karakterimiz.</summary>
+    private void HandlePositionSync(Packet packet)
+    {
+        if (packet.Remaining < 18 || packet.ReadUInt() != _game.Me.UniqueId) return;
+        if (ReadFloatPosition(packet) is { } pos)
+            _game.Me.Position = pos;
+    }
+
+    /// <summary>[region u16][x f][z f][y f]; açık alanda makul aralıkta değilse null.</summary>
+    private static Position? ReadFloatPosition(Packet packet)
+    {
+        byte xSector = packet.ReadByte();
+        byte ySector = packet.ReadByte();
+        float x = packet.ReadFloat();
+        float z = packet.ReadFloat();
+        float y = packet.ReadFloat();
+        var pos = new Position(xSector, ySector, x, y, z);
+        if (!pos.IsValid) return null;
+        if (!pos.IsDungeon && !(x >= 0 && x <= 1920 && y >= 0 && y <= 1920)) return null;
+        return pos;
+    }
+
     /// <summary>
     /// 0xB021 kaynak bloğu: hasSource(1) [region(2), x*10(2), z(4 float), y*10(2)].
     /// Hareketin başladığı gerçek konum; yalnızca açık alanda ve makul aralıktaysa kullanılır.

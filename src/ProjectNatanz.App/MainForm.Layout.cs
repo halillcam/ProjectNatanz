@@ -14,6 +14,7 @@ public sealed partial class MainForm
             (new(Glyphs.Shield, L.T("nav.protection")), BuildProtectionPage()),
             (new(Glyphs.Attack, L.T("nav.attack")), BuildAttackPage()),
             (new(Glyphs.Pickup, L.T("nav.pickup")), BuildPickupPage()),
+            (new(Glyphs.Star, L.T("nav.unique")), BuildUniquePage()),
             (new(Glyphs.Party, L.T("nav.party")), BuildPartyPage()),
             (new(Glyphs.Heart, L.T("nav.res")), BuildResPage()),
 #if !NO_TARGET_SUPPORT
@@ -154,8 +155,10 @@ public sealed partial class MainForm
         _botStopButton.Click += (_, _) => _engine.StopAutomation();
         _clientKillButton.Click += (_, _) =>
         {
-            if (NDialog.Confirm(this, AppTitle, L.T("dlg.killClient"), L.T("dlg.yes"), L.T("dlg.no"), danger: true))
-                _clientWindow.Kill(AppendLog);
+            if (!NDialog.Confirm(this, AppTitle, L.T("dlg.killClient"), L.T("dlg.yes"), L.T("dlg.no"), danger: true))
+                return;
+            _autoLogin.Cancel();
+            _clientWindow.Kill(AppendLog);
         };
         _clientHideButton.Click += (_, _) => ToggleClientVisibility();
         _townButton.Click += (_, _) =>

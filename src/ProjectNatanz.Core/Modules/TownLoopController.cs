@@ -183,21 +183,31 @@ public sealed class TownLoopController : IBotModule
         SetStage(Stage.GoSmith);
     }
 
-    private string Summary() =>
-        "Şehir işlemleri bitti. Kasılma alanına dönüş için yürüme rotası olmadığından otomasyon durduruldu; karakteri alana götürüp Botu Başlat'a basın.";
+    private static string Summary() =>
+        "Şehir işlemleri bitti. \"Alana dönüş\" kapalıysa otomasyon durur; karakteri alana götürüp Botu Başlat'a basın.";
+
+    private bool BagFull => _settings.TownWhenInventoryFull && _game.FreeBagSlots() <= Math.Max(0, _settings.FreeSlotThreshold);
+
+    private bool WeaponBroken
+    {
+        get
+        {
+            if (!_settings.TownWhenWeaponBroken) return false;
+            lock (_game.InventoryLock)
+            {
+                return _game.Inventory.TryGetValue(WeaponSlot, out var weapon) && weapon.Info != null &&
+                       weapon.Durability <= (uint)Math.Max(0, _settings.DurabilityThreshold);
+            }
+        }
+    }
+
+    /// <summary>Çanta hâlâ dolu veya silah hâlâ kırık: alana dönmek anlamsız.</summary>
+    public bool NeedsTown => BagFull || WeaponBroken;
 
     private void CheckTriggers()
     {
-        bool full = _settings.TownWhenInventoryFull && _game.FreeBagSlots() <= Math.Max(0, _settings.FreeSlotThreshold);
-        bool broken = false;
-        if (_settings.TownWhenWeaponBroken)
-        {
-            lock (_game.InventoryLock)
-            {
-                if (_game.Inventory.TryGetValue(WeaponSlot, out var weapon) && weapon.Info != null)
-                    broken = weapon.Durability <= (uint)Math.Max(0, _settings.DurabilityThreshold);
-            }
-        }
+        bool full = BagFull;
+        bool broken = WeaponBroken;
         if (!full && !broken) return;
 
         _needStorage = full && _settings.StoreToBank;

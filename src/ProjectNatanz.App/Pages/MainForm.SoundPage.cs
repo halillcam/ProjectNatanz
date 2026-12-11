@@ -1,4 +1,5 @@
 using ProjectNatanz.App.Ui;
+using ProjectNatanz.Core.Platform;
 
 namespace ProjectNatanz.App;
 
@@ -20,18 +21,34 @@ public sealed partial class MainForm
         var masterCard = new NCard(L.T("snd.masterCard"));
         masterCard.Add(FlowRow(new NLabel(L.T("snd.master"), Theme.LabelStrong), VolumeSlider(() => al.MasterVolumePercent, v => al.MasterVolumePercent = v, 360)));
 
-        var attackCard = new NCard(L.T("snd.attackCard"), L.T("snd.attackCardSub"));
-        attackCard.Header.Controls.Add(Check(L.T("snd.on"), () => p.AlertOnPlayerAttack, v => p.AlertOnPlayerAttack = v));
-        attackCard.Add(SoundRow(() => p.PlayerAttackSoundPath, v => p.PlayerAttackSoundPath = v,
-            () => p.AlertVolumePercent, v => p.AlertVolumePercent = v, L.T("snd.nameAttack")));
+        // Tüm uyarı sesleri tek kartta; diğer sayfalarda yalnızca buraya yönlendiren açıklama var.
+        var soundsCard = new NCard(L.T("snd.soundsCard"), L.T("snd.soundsSub"));
+        soundsCard.Add(SoundEntry("snd.attackCard", "snd.attackCardSub",
+            Check(L.T("snd.on"), () => p.AlertOnPlayerAttack, v => p.AlertOnPlayerAttack = v),
+            SoundRow(() => p.PlayerAttackSoundPath, v => p.PlayerAttackSoundPath = v,
+                () => p.AlertVolumePercent, v => p.AlertVolumePercent = v, L.T("snd.nameAttack"), AlertSound.PlayerAttack)));
+        soundsCard.Add(SoundEntry("snd.gmSound", "snd.gmSoundSub", null,
+            SoundRow(() => g.AlarmSoundPath, v => g.AlarmSoundPath = v,
+                () => g.AlarmVolumePercent, v => g.AlarmVolumePercent = v, L.T("snd.nameGm"), AlertSound.Gm)));
+        soundsCard.Add(SoundEntry("uni.soundCard", "uni.soundSub", null,
+            SoundRow(() => al.UniqueSoundPath, v => al.UniqueSoundPath = v,
+                () => al.UniqueVolumePercent, v => al.UniqueVolumePercent = v, L.T("snd.nameUnique"), AlertSound.Unique)));
+        soundsCard.Add(SoundEntry("snd.itemSound", "snd.itemSoundSub", null,
+            SoundRow(() => al.ItemSoundPath, v => al.ItemSoundPath = v,
+                () => al.ItemVolumePercent, v => al.ItemVolumePercent = v, L.T("snd.nameItem"), AlertSound.Item)));
+        soundsCard.Add(SoundEntry("snd.deathCard", "snd.death",
+            Check(L.T("snd.on"), () => al.DeathAlert, v => al.DeathAlert = v),
+            SoundRow(() => al.DeathSoundPath, v => al.DeathSoundPath = v,
+                () => al.DeathVolumePercent, v => al.DeathVolumePercent = v, L.T("snd.nameDeath"), AlertSound.Death)));
+        soundsCard.Add(SoundEntry("snd.routeCard", "snd.routeCardSub", null,
+            SoundRow(() => al.RouteSoundPath, v => al.RouteSoundPath = v,
+                () => al.RouteVolumePercent, v => al.RouteVolumePercent = v, L.T("snd.nameRoute"), AlertSound.Route)));
 
         var gmCard = new NCard(L.T("snd.gmCard"), L.T("snd.gmCardSub"));
         gmCard.Header.Controls.Add(Check(L.T("snd.on"), () => g.Enabled, v => g.Enabled = v));
 #if !NO_TARGET_SUPPORT
         gmCard.Add(Check(L.T("snd.gmStopTs"), () => g.StopTargetSupportOnGm, v => g.StopTargetSupportOnGm = v).NoStretch());
 #endif
-        gmCard.Add(SoundRow(() => g.AlarmSoundPath, v => g.AlarmSoundPath = v,
-            () => g.AlarmVolumePercent, v => g.AlarmVolumePercent = v, L.T("snd.nameGm")));
 
         BindText(_gmWhitelistBox, () => g.WhitelistCsv, v => g.WhitelistCsv = v);
 
@@ -72,37 +89,28 @@ public sealed partial class MainForm
         gmRow.Controls.Add(whiteCol.Weight(1, 260));
         gmCard.Add(gmRow);
 
-        var otherCard = new NCard(L.T("snd.otherCard"));
-        var uniqueBox = new NBox();
-        uniqueBox.Add(Check(L.T("snd.unique"), () => al.UniqueSpawnAlert, v => al.UniqueSpawnAlert = v).NoStretch());
-        uniqueBox.Add(SoundRow(() => al.UniqueSoundPath, v => al.UniqueSoundPath = v,
-            () => al.UniqueVolumePercent, v => al.UniqueVolumePercent = v, L.T("snd.nameUnique")));
-        var deathBox = new NBox();
-        deathBox.Add(Check(L.T("snd.death"), () => al.DeathAlert, v => al.DeathAlert = v).NoStretch());
-        deathBox.Add(SoundRow(() => al.DeathSoundPath, v => al.DeathSoundPath = v,
-            () => al.DeathVolumePercent, v => al.DeathVolumePercent = v, L.T("snd.nameDeath")));
-        otherCard.Add(uniqueBox);
-        otherCard.Add(deathBox);
-
-        var uniqueCard = new NCard(L.T("snd.uniqueAlarmCard"), L.T("snd.uniqueAlarmSub"));
-        uniqueCard.Add(UniquePicker(() => _settings.Alerts.UniqueAlarms, L.T("menu.setAlarm"), L.T("menu.removeAlarm")));
-        uniqueCard.Add(Hint(L.T("snd.uniqueAlarmHint")));
-
-        WithInfo(attackCard, "attackAlert");
+        WithInfo(soundsCard, "sounds");
         WithInfo(gmCard, "gmRadar");
-        WithInfo(otherCard, "otherAlerts");
-        WithInfo(uniqueCard, "uniqueAlarm");
 
         WithInfo(masterCard, "volume");
         page.Controls.Add(masterCard);
-        page.Controls.Add(attackCard);
+        page.Controls.Add(soundsCard);
         page.Controls.Add(gmCard);
-        page.Controls.Add(otherCard);
-        page.Controls.Add(uniqueCard);
         return page;
     }
 
-    private Control SoundRow(Func<string> getPath, Action<string> setPath, Func<int> getVol, Action<int> setVol, string name)
+    /// <summary>Bir uyarının kutusu: ad, ne zaman çaldığı, varsa aç / kapat anahtarı ve ses satırı.</summary>
+    private static NBox SoundEntry(string titleKey, string descriptionKey, Control? toggle, Control soundRow)
+    {
+        var box = new NBox();
+        var title = new NLabel(L.T(titleKey), Theme.LabelStrong).Fill(160);
+        box.Add(toggle == null ? FlowRow(title) : FlowRow(title, toggle));
+        box.Add(Hint(L.T(descriptionKey)));
+        box.Add(soundRow);
+        return box;
+    }
+
+    private Control SoundRow(Func<string> getPath, Action<string> setPath, Func<int> getVol, Action<int> setVol, string name, AlertSound sound)
     {
         var path = new NTextBox("", L.T("snd.pathPlaceholder"), Glyphs.Volume);
         BindText(path, getPath, setPath);
@@ -117,7 +125,7 @@ public sealed partial class MainForm
         var test = new NButton(L.T("snd.test"), Glyphs.PlaySound);
         test.Click += (_, _) =>
         {
-            _soundPlayer.Play(getPath(), getVol());
+            _soundPlayer.Play(getPath(), getVol(), sound);
             AppendLog(L.F("log.soundTested", name, getVol(), _settings.Alerts.MasterVolumePercent));
         };
         return FlowRow(path.Fill(200), browse, test, VolumeSlider(getVol, setVol, 200));

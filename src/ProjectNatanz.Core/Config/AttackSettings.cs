@@ -35,4 +35,6 @@ public sealed class AttackSettings
     public List<string> UniqueAttackNames { get; set; } = new();
     /// <summary>Uniqueye kullanılacak skiller; boşsa normal saldırı skilleri.</summary>
     public List<uint> UniqueAttackSkillIds { get; set; } = new();
+    /// <summary>Uniqueye vururken kullanılacak el yakma (0 = normal el yakma ile aynı).</summary>
+    public uint UniqueImbueSkillId { get; set; }
 }

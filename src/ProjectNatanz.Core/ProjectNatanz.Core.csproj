@@ -9,4 +9,9 @@
     <EmbeddedResource Include="Data\skilldata_enc.key" LogicalName="skilldata_enc.key" Condition="Exists('Data\skilldata_enc.key')" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Varsayılan uyarı sesleri: klasöre konan dosya gömülür (bkz. Assets\Sounds\README.md). -->
+    <EmbeddedResource Include="Assets\Sounds\*.wav;Assets\Sounds\*.mp3" LogicalName="sound.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

@@ -38,18 +38,27 @@ public sealed partial class AgentPacketHandler
                 if (_myAttackedTargets.Count > 512) _myAttackedTargets.Clear();
                 _myAttackedTargets.Add(targetUid);
             }
-            _game.RaiseMyActionResult(true, 0);
+            _game.RaiseMyActionResult(true, 0, skillId);
         }
+
+        // Tabloda olmayan skill saldırı kabul edilir (uyarıyı kaçırmaktansa çalmak).
+        var db = _getItemDb?.Invoke();
+        bool friendly = db != null && db.TryGetSkill(skillId, out var info) && info.IsFriendly;
 
         if (castId != 0 && casterUid != 0)
         {
             if (_recentCasts.Count > 256)
+            {
                 _recentCasts.Clear();
+                _friendlyCasts.Clear();
+            }
             _recentCasts[castId] = casterUid;
+            if (friendly) _friendlyCasts.Add(castId);
+            else _friendlyCasts.Remove(castId);
         }
 
         if (casterUid != 0 && targetUid != 0 && targetUid != casterUid)
-            _game.RaiseEntityTargeted(casterUid, targetUid);
+            _game.RaiseEntityTargeted(casterUid, targetUid, friendly);
     }
 
     /// <summary>0xB071: Skill / saldırı isabeti. castId üzerinden caster -> target eşler.</summary>
@@ -64,7 +73,7 @@ public sealed partial class AgentPacketHandler
         if (_recentCasts.TryGetValue(castId, out uint casterUid) &&
             casterUid != 0 && targetUid != 0 && targetUid != casterUid)
         {
-            _game.RaiseEntityTargeted(casterUid, targetUid);
+            _game.RaiseEntityTargeted(casterUid, targetUid, _friendlyCasts.Contains(castId));
         }
     }
 

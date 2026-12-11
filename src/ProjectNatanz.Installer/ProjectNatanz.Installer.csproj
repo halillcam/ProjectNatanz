@@ -14,7 +14,7 @@
     <Product>Project Natanz</Product>
     <AssemblyTitle>Project Natanz $(Mode)</AssemblyTitle>
     <FileDescription>Project Natanz $(Mode)</FileDescription>
-    <Version>2.2.6</Version>
+    <Version>2.2.7</Version>
     <Company>Project Natanz</Company>
     <ApplicationIcon>..\ProjectNatanz.App\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

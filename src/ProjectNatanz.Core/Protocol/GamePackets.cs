@@ -39,6 +39,24 @@ public static class GamePackets
     public static Packet UseItem(InventoryItem item) =>
         new Packet(ClientUseItem, encrypted: true).WriteByte(item.Slot).WriteUShort(item.Info?.UseTypeFlag ?? 0);
 
+    /// <summary>Reverse Return Scroll seçeneği: son öldüğün yer.</summary>
+    public const byte ReverseDeathPoint = 3;
+    /// <summary>Reverse Return Scroll seçeneği: harita noktası (ardından u32 nokta kimliği).</summary>
+    public const byte ReverseMapLocation = 7;
+
+    public static Packet UseReverseScroll(InventoryItem item, byte option, uint mapId = 0)
+    {
+        var p = UseItem(item).WriteByte(option);
+        if (option == ReverseMapLocation) p.WriteUInt(mapId);
+        return p;
+    }
+
+    /// <summary>Ölüm penceresindeki "belirlenen noktada diril" (şehir).</summary>
+    public static Packet ResurrectAtSpecifiedPoint() => new Packet(ClientResurrect).WriteByte(1);
+
+    /// <summary>NPC / kapı ile ışınlanma; <paramref name="data"/> kayıtta client'ın gönderdiği hedef bilgisidir.</summary>
+    public static Packet Teleport(uint npcUid, byte[] data) => new Packet(ClientTeleport).WriteUInt(npcUid).WriteBytes(data);
+
     public static Packet NpcTalk(uint npcUid, byte option) => new Packet(ClientNpcTalk).WriteUInt(npcUid).WriteByte(option);
     public static Packet NpcClose(uint npcUid) => new Packet(ClientNpcClose).WriteUInt(npcUid);
     public static Packet StorageOpen(uint npcUid) => new Packet(ClientStorageOpen).WriteUInt(npcUid).WriteByte(0);
