@@ -225,6 +225,7 @@ public sealed partial class MainForm : Form
 #if !NO_TARGET_SUPPORT
         RefreshTargetSupportStatus(_targetSupport.CurrentStatus);
 #endif
+        InitThemePicker();
         RefreshBotControls(_engine.IsRunning);
         SetConnectionStatus(_connectionText, Theme.OnSurfaceVariant);
         RefreshCharacter();

@@ -15,7 +15,12 @@ static class Program
         ApplicationConfiguration.Initialize();
 
         // Dil, arayüz kurulmadan önce seçilir (metinler oluşturulurken okunur; Arapça RTL düzeni açar).
-        try { L.Apply(ProjectNatanz.Core.Config.BotSettings.Load("settings.json").Language); }
+        try
+        {
+            var saved = ProjectNatanz.Core.Config.BotSettings.Load("settings.json");
+            L.Apply(saved.Language);
+            Theme.Apply(ProjectNatanz.App.Ui.Theme.OverrideId() ?? saved.Theme);
+        }
         catch { L.Apply("tr"); }
 
         // Arayüz thread'inde beklenmeyen hata bota zarar vermesin: kaydet, devam et.

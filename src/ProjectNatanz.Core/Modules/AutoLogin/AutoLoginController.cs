@@ -67,6 +67,9 @@ public sealed class AutoLoginController : IDisposable
     /// <summary>Oto giriş vazgeçti (kullanıcıya alarm).</summary>
     public required Action GaveUp { get; init; }
 
+    /// <summary>Bot giriş yaptıktan sonra karakter oyuna girince çağrılır (ör. client'ı gizlemek için).</summary>
+    public Action? EnteredWorld { get; init; }
+
     /// <summary>Bir sonraki client açılışında bot giriş yapmaz; kullanıcının elle girişi (PIN dahil) kaydedilir.</summary>
     public bool RecordNextLogin { get; set; }
 
@@ -368,7 +371,7 @@ public sealed class AutoLoginController : IDisposable
 
     internal void Tick()
     {
-        bool launch = false, resume = false, failed = false, retrying = false;
+        bool launch = false, resume = false, failed = false, retrying = false, entered = false;
         lock (_sync)
         {
             long now = Environment.TickCount64;
@@ -382,6 +385,7 @@ public sealed class AutoLoginController : IDisposable
             {
                 case Phase.LoggingIn when _game.InGame:
                     SetPhase(Phase.InWorld);
+                    entered = _botLogsIn;
                     _botLogsIn = false;
                     if (_resumeWanted && s.ResumeBot) _resumeAtMs = now + ResumeDelayMs;
                     _log?.Invoke("[Oto giriş] Oyuna girildi.");
@@ -415,6 +419,7 @@ public sealed class AutoLoginController : IDisposable
         }
         if (failed) AfterSchedule(retrying);
         if (launch) LaunchClient();
+        if (entered) EnteredWorld?.Invoke();
         if (resume)
         {
             _log?.Invoke("[Oto giriş] Bot kaldığı yerden devam ediyor.");

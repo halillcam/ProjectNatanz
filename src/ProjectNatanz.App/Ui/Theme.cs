@@ -10,65 +10,104 @@ namespace ProjectNatanz.App.Ui;
 /// </summary>
 internal static class Theme
 {
-    // ---- Yüzeyler ----
-    public static readonly Color Background = Hex(0x0F1117);
-    public static readonly Color SurfaceLowest = Hex(0x0A0C10);
-    public static readonly Color SurfaceLow = Hex(0x141820);
-    public static readonly Color Surface = Hex(0x181C26);
-    public static readonly Color SurfaceHigh = Hex(0x212633);
-    public static readonly Color SurfaceHighest = Hex(0x2B3140);
-    public static readonly Color Outline = Hex(0x647082);
-    public static readonly Color OutlineVariant = Hex(0x272D3B);
-
-    // ---- Metin ----
-    public static readonly Color OnSurface = Hex(0xE6EBF0);
-    public static readonly Color OnSurfaceVariant = Hex(0x9AA5B5);
-    public static readonly Color Disabled = Hex(0x4B5464);
-
-    // ---- Vurgu ----
-    public static readonly Color Primary = Hex(0x4FDBC8);
-    public static readonly Color OnPrimary = Hex(0x003731);
-    public static readonly Color PrimaryContainer = Hex(0x14B8A6);
-    public static readonly Color OnPrimaryContainer = Hex(0x00201C);
-    public static readonly Color SecondaryContainer = Hex(0x21514A);
-    public static readonly Color OnSecondaryContainer = Hex(0xBBECE2);
-
-    // ---- Durum ----
-    public static readonly Color Success = Hex(0x22C55E);
-    public static readonly Color OnSuccess = Hex(0x052E16);
-    public static readonly Color SuccessContainer = Hex(0x122B1E);
-    public static readonly Color OnSuccessContainer = Hex(0x86EFAC);
-    public static readonly Color Warning = Hex(0xF59E0B);
-    public static readonly Color WarningContainer = Hex(0x2B200E);
-    public static readonly Color OnWarningContainer = Hex(0xFCD34D);
-    public static readonly Color Error = Hex(0xEF4444);
-    public static readonly Color OnError = Hex(0x1C1C1C);
-    public static readonly Color ErrorContainer = Hex(0x2E1416);
-    public static readonly Color OnErrorContainer = Hex(0xFCA5A5);
-    public static readonly Color Info = Hex(0x38BDF8);
-    public static readonly Color InfoContainer = Hex(0x112536);
-    public static readonly Color OnInfoContainer = Hex(0x7DD3FC);
-    public static readonly Color Network = Hex(0xFB923C);
-    public static readonly Color NetworkContainer = Hex(0x2D1B10);
-    public static readonly Color OnNetworkContainer = Hex(0xFDBA74);
+    // ---- Renkler: Apply() ile seçili temadan doldurulur (varsayılan: Natanz) ----
+    public static Color Background, SurfaceLowest, SurfaceLow, Surface, SurfaceHigh, SurfaceHighest, Outline, OutlineVariant;
+    public static Color OnSurface, OnSurfaceVariant, Disabled;
+    public static Color Primary, OnPrimary, PrimaryContainer, OnPrimaryContainer, SecondaryContainer, OnSecondaryContainer;
+    public static Color Success, OnSuccess, SuccessContainer, OnSuccessContainer;
+    public static Color Warning, WarningContainer, OnWarningContainer;
+    public static Color Error, OnError, ErrorContainer, OnErrorContainer;
+    public static Color Info, InfoContainer, OnInfoContainer;
+    public static Color Network, NetworkContainer, OnNetworkContainer;
     /// <summary>Ağ denetimi (ExternalConnectionAuditor) log satırları: v2.1'deki turuncu korunur.</summary>
-    public static readonly Color NetAudit = Color.FromArgb(0xFF, 0x8C, 0x1A);
+    public static Color NetAudit = Color.FromArgb(0xFF, 0x8C, 0x1A);
+    public static Color Hp, Mp, Berserk;
+    public static Color ChatAll, ChatPm, ChatParty, ChatGlobal, ChatGuild, ChatUnion, ChatNotice, ChatGm, ChatAcademy;
 
-    // ---- Oyun ----
-    public static readonly Color Hp = Hex(0xE11D48);
-    public static readonly Color Mp = Hex(0x2563EB);
-    public static readonly Color Berserk = Hex(0xF59E0B);
+    /// <summary>Seçili tema açık mı (başlık çubuğu ve durum renkleri buna göre).</summary>
+    public static bool IsLight { get; private set; }
+    public static string CurrentThemeId { get; private set; } = "natanz";
 
-    // ---- Sohbet kanalları ----
-    public static readonly Color ChatAll = Hex(0xCBD5E1);
-    public static readonly Color ChatPm = Hex(0xE879F9);
-    public static readonly Color ChatParty = Hex(0x60A5FA);
-    public static readonly Color ChatGlobal = Hex(0xFACC15);
-    public static readonly Color ChatGuild = Hex(0x4ADE80);
-    public static readonly Color ChatUnion = Hex(0xFB923C);
-    public static readonly Color ChatNotice = Hex(0x22D3EE);
-    public static readonly Color ChatGm = Hex(0xF87171);
-    public static readonly Color ChatAcademy = Hex(0x2DD4BF);
+    /// <summary>Tema tanımı: arka plan, yüzey, çizgi, yazı, soluk yazı, vurgu, vurgu üstü yazı.</summary>
+    public sealed record ThemeDef(string Id, int Bg, int Surface, int Line, int Text, int Muted, int Accent, int OnAccent, bool Light = false);
+
+    public static readonly ThemeDef[] Themes =
+    {
+        new("natanz", 0x0F1117, 0x181C26, 0x272D3B, 0xE6EBF0, 0x9AA5B5, 0x4FDBC8, 0x003731),
+        new("github", 0x0D1117, 0x161B22, 0x30363D, 0xE6EDF3, 0x8B949E, 0x2F81F7, 0xFFFFFF),
+        new("dracula", 0x282A36, 0x343746, 0x44475A, 0xF8F8F2, 0xA9AEC9, 0xBD93F9, 0x21222C),
+        new("nord", 0x2E3440, 0x3B4252, 0x4C566A, 0xECEFF4, 0xB4BDCC, 0x88C0D0, 0x1F2530),
+        new("onedark", 0x282C34, 0x2F343F, 0x3E4451, 0xD7DAE0, 0x8E96A5, 0x61AFEF, 0x10151D),
+        new("tokyo", 0x1A1B26, 0x24283B, 0x363B54, 0xC0CAF5, 0x8089B3, 0x7AA2F7, 0x15161E),
+        new("catppuccin", 0x1E1E2E, 0x313244, 0x45475A, 0xCDD6F4, 0xA6ADC8, 0xF5C2E7, 0x1E1E2E),
+        new("monokai", 0x272822, 0x32332C, 0x49483E, 0xF8F8F2, 0xA8A794, 0xA6E22E, 0x1E1F1A),
+        new("gruvbox", 0x282828, 0x32302F, 0x504945, 0xEBDBB2, 0xA89984, 0xFABD2F, 0x282828),
+        new("solarized", 0x002B36, 0x073642, 0x16505E, 0xEEE8D5, 0x93A1A1, 0x2AA198, 0x002B36),
+        new("silkroad", 0x17100C, 0x241812, 0x4A3322, 0xF3E6CC, 0xB49E7A, 0xE0B04A, 0x241812),
+        new("light", 0xF6F8FA, 0xFFFFFF, 0xD0D7DE, 0x1F2328, 0x59636E, 0x0D9488, 0xFFFFFF, true),
+    };
+
+    static Theme() => Apply("natanz");
+
+    /// <summary>Komut satırı <c>--theme &lt;id&gt;</c>: kayıtlı temayı değiştirmeden denemek / ekran görüntüsü almak için.</summary>
+    public static string? OverrideId()
+    {
+        var args = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(args, "--theme");
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
+    /// <summary>Temayı seçer ve tüm renkleri yeniden hesaplar. Arayüz kurulmadan önce çağrılmalıdır.</summary>
+    public static void Apply(string? id)
+    {
+        var t = Themes.FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? Themes[0];
+        CurrentThemeId = t.Id;
+        IsLight = t.Light;
+        var bg = Hex(t.Bg); var surface = Hex(t.Surface); var line = Hex(t.Line);
+        var text = Hex(t.Text); var muted = Hex(t.Muted); var accent = Hex(t.Accent);
+        var light = t.Light;
+
+        Background = bg;
+        Surface = surface;
+        OutlineVariant = line;
+        OnSurface = text;
+        OnSurfaceVariant = muted;
+        SurfaceLowest = light ? Mix(bg, line, .45f) : Mix(bg, Color.Black, .4f);
+        SurfaceLow = Mix(bg, surface, .5f);
+        SurfaceHigh = Mix(surface, line, light ? .4f : .5f);
+        SurfaceHighest = light ? Mix(line, text, .08f) : Mix(line, text, .07f);
+        Outline = Mix(line, muted, .55f);
+        Disabled = Mix(light ? surface : bg, muted, .45f);
+
+        Primary = accent;
+        OnPrimary = Hex(t.OnAccent);
+        PrimaryContainer = Mix(accent, Color.Black, .2f);
+        OnPrimaryContainer = Hex(t.OnAccent);
+        SecondaryContainer = Mix(bg, accent, .22f);
+        OnSecondaryContainer = Mix(accent, text, .5f);
+
+        // Durum renkleri her temada okunur kalır: koyu temalarda parlak, açık temada koyulaştırılmış.
+        Color Status(int dark, int lightRgb) => Hex(light ? lightRgb : dark);
+        Color Soft(Color c) => Mix(bg, c, light ? .14f : .13f);
+        Color OnSoft(Color c) => light ? Mix(c, Color.Black, .4f) : Mix(c, Color.White, .5f);
+        Color OnSolid(Color c) => light ? Color.White : Mix(c, Color.Black, .8f);
+
+        Success = Status(0x22C55E, 0x15803D); OnSuccess = OnSolid(Success); SuccessContainer = Soft(Success); OnSuccessContainer = OnSoft(Success);
+        Warning = Status(0xF59E0B, 0xB45309); WarningContainer = Soft(Warning); OnWarningContainer = OnSoft(Warning);
+        Error = Status(0xEF4444, 0xDC2626); OnError = light ? Color.White : Hex(0x1C1C1C); ErrorContainer = Soft(Error); OnErrorContainer = OnSoft(Error);
+        Info = Status(0x38BDF8, 0x0369A1); InfoContainer = Soft(Info); OnInfoContainer = OnSoft(Info);
+        Network = Status(0xFB923C, 0xC2410C); NetworkContainer = Soft(Network); OnNetworkContainer = OnSoft(Network);
+
+        Hp = Hex(0xE11D48);
+        Mp = light ? Hex(0x2563EB) : Hex(0x3B82F6);
+        Berserk = Warning;
+
+        Color Chat(int rgb) => light ? Mix(Hex(rgb), Color.Black, .45f) : Hex(rgb);
+        ChatAll = text;
+        ChatPm = Chat(0xE879F9); ChatParty = Chat(0x60A5FA); ChatGlobal = Chat(0xFACC15); ChatGuild = Chat(0x4ADE80);
+        ChatUnion = Chat(0xFB923C); ChatNotice = Chat(0x22D3EE); ChatGm = Chat(0xF87171); ChatAcademy = Chat(0x2DD4BF);
+        NetAudit = light ? Color.FromArgb(0xC2, 0x41, 0x0C) : Color.FromArgb(0xFF, 0x8C, 0x1A);
+    }
 
     // ---- Yazı tipleri (Instrument Sans / Alatsi / Source Code Pro yoksa Windows eşdeğerleri) ----
     public static readonly Font Body = MakeFont(9.5f, FontStyle.Regular, "Instrument Sans", "Segoe UI");
@@ -84,9 +123,9 @@ internal static class Theme
     public static readonly Font Mono = MakeFont(9f, FontStyle.Regular, "Source Code Pro", "Cascadia Mono", "Consolas");
     public static readonly Font MonoBold = MakeFont(9f, FontStyle.Bold, "Source Code Pro", "Cascadia Mono", "Consolas");
     public static readonly Font MonoSmall = MakeFont(8.25f, FontStyle.Regular, "Source Code Pro", "Cascadia Mono", "Consolas");
-    public static readonly Font Icon = MakeFont(11f, FontStyle.Regular, "Segoe Fluent Icons", "Segoe MDL2 Assets", "Segoe UI Symbol");
-    public static readonly Font IconSmall = MakeFont(9f, FontStyle.Regular, "Segoe Fluent Icons", "Segoe MDL2 Assets", "Segoe UI Symbol");
-    public static readonly Font IconLarge = MakeFont(13f, FontStyle.Regular, "Segoe Fluent Icons", "Segoe MDL2 Assets", "Segoe UI Symbol");
+    public static readonly Font Icon = MakeIconFont(12f);
+    public static readonly Font IconSmall = MakeIconFont(10.5f);
+    public static readonly Font IconLarge = MakeIconFont(14f);
 
     // ---- Ölçüler ----
     public const int Radius = 8;
@@ -114,6 +153,47 @@ internal static class Theme
         (int)(a.R + (b.R - a.R) * t),
         (int)(a.G + (b.G - a.G) * t),
         (int)(a.B + (b.B - a.B) * t));
+
+    /// <summary>Gömülü Tabler Icons yazı tipini bu süreç için yükler (GDI TextRenderer ile çalışsın diye AddFontMemResourceEx).</summary>
+    private static Font MakeIconFont(float size)
+    {
+        if (!_iconFontLoaded)
+        {
+            _iconFontLoaded = true;
+            try
+            {
+                var asm = typeof(Theme).Assembly;
+                string? res = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("tabler-icons.ttf", StringComparison.OrdinalIgnoreCase));
+                if (res != null)
+                {
+                    using var stream = asm.GetManifestResourceStream(res)!;
+                    var data = new byte[stream.Length];
+                    stream.ReadExactly(data);
+                    uint count = 0;
+                    _iconFontHandle = AddFontMemResourceEx(data, (uint)data.Length, IntPtr.Zero, ref count);
+                    // GDI+ (new Font) aile adını kendi koleksiyonundan çözer; GDI (TextRenderer) yukarıdaki kayıttan bulur.
+                    _iconData = Marshal.AllocHGlobal(data.Length);
+                    Marshal.Copy(data, 0, _iconData, data.Length);
+                    (_iconFonts ??= new PrivateFontCollection()).AddMemoryFont(_iconData, data.Length);
+                }
+            }
+            catch { /* simge yazı tipi yüklenemezse sistem yazı tipine düşer */ }
+        }
+        if (_iconFontHandle != IntPtr.Zero && _iconFonts is { Families.Length: > 0 })
+            return new Font(_iconFonts.Families[0], size, FontStyle.Regular, GraphicsUnit.Point);
+        return MakeFont(size, FontStyle.Regular, "tabler-icons", "Segoe Fluent Icons", "Segoe MDL2 Assets", "Segoe UI Symbol");
+    }
+
+    private static bool _iconFontLoaded;
+    private static IntPtr _iconFontHandle;
+    private static IntPtr _iconData;
+    private static PrivateFontCollection? _iconFonts;
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr AddFontMemResourceEx(byte[] pbFont, uint cbFont, IntPtr pdv, ref uint pcFonts);
+
+    /// <summary>Rengi koyu temada aydınlatır, açık temada koyulaştırır (vurgu / üzerine gelme).</summary>
+    public static Color Emphasize(Color c, float t) => Mix(c, IsLight ? Color.Black : Color.White, t);
 
     private static Font MakeFont(float size, FontStyle style, params string[] families)
     {
@@ -197,7 +277,7 @@ internal static class Theme
     public static void ApplyDarkTitleBar(IntPtr handle)
     {
         if (handle == IntPtr.Zero) return;
-        int dark = 1;
+        int dark = IsLight ? 0 : 1;
         if (DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int)) != 0)
             DwmSetWindowAttribute(handle, 19, ref dark, sizeof(int));
         // Windows 11: başlık çubuğu rengini uygulama zeminine eşitle (0x00BBGGRR).
@@ -209,63 +289,65 @@ internal static class Theme
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 }
 
-/// <summary>Segoe Fluent Icons / MDL2 glif kodları.</summary>
+/// <summary>Tabler Icons (MIT) glif kodları; yazı tipi Assets/tabler-icons.ttf içinde gömülüdür.</summary>
 internal static class Glyphs
 {
-    public const string Dashboard = "";
-    public const string Connection = "";
-    public const string Shield = "";
-    public const string Attack = "";
-    public const string Pickup = "";
-    public const string Party = "";
-    public const string Target = "";
-    public const string SmartTarget = "";
-    public const string Pulse = "";
-    public const string Memory = "";
-    public const string Gpu = "";
-    public const string Chat = "";
-    public const string Alert = "";
-    public const string Extra = "";
-    public const string Settings = "";
-    public const string ChevronLeft = "";
-    public const string ChevronRight = "";
-    public const string ChevronDown = "";
-    public const string ChevronUp = "";
-    public const string ArrowUp = "";
-    public const string ArrowDown = "";
-    public const string Play = "";
-    public const string Stop = "";
-    public const string Save = "";
-    public const string Home = "";
-    public const string Launch = "";
-    public const string Close = "";
-    public const string Hide = "";
-    public const string View = "";
-    public const string Search = "";
-    public const string Clear = "";
-    public const string Delete = "";
-    public const string Add = "";
-    public const string Remove = "";
-    public const string Check = "";
-    public const string CheckCircle = "";
-    public const string Folder = "";
-    public const string Location = "";
-    public const string Wifi = "";
-    public const string Robot = "";
-    public const string Timer = "";
-    public const string Person = "";
-    public const string Heart = "";
-    public const string Star = "";
-    public const string Coins = "";
-    public const string Bolt = "";
-    public const string Desktop = "";
-    public const string Clock = "";
-    public const string Refresh = "";
-    public const string Reset = "";
-    public const string Volume = "";
-    public const string PlaySound = "";
-    public const string Info = "";
-    public const string Keyboard = "";
-    public const string Language = "";
-    public const string Bag = "";
+    public const string Dashboard = "\uF02C"; // layout-dashboard
+    public const string Connection = "\uF00A"; // plug-connected
+    public const string Shield = "\uF358"; // shield-half
+    public const string Attack = "\uF132"; // swords
+    public const string Pickup = "\uEAFF"; // package
+    public const string Party = "\uFA21"; // users-group
+    public const string Target = "\uEC3E"; // crosshair
+    public const string SmartTarget = "\uEBD3"; // focus-2
+    public const string Pulse = "\uED23"; // activity
+    public const string Memory = "\uEA88"; // database
+    public const string Gpu = "\uEE77"; // device-desktop-analytics
+    public const string Chat = "\uEB6C"; // messages
+    public const string Alert = "\uEA35"; // bell
+    public const string Extra = "\uEBCB"; // wand
+    public const string Settings = "\uEB20"; // settings
+    public const string ChevronLeft = "\uEA60"; // chevron-left
+    public const string ChevronRight = "\uEA61"; // chevron-right
+    public const string ChevronDown = "\uEA5F"; // chevron-down
+    public const string ChevronUp = "\uEA62"; // chevron-up
+    public const string ArrowUp = "\uEA25"; // arrow-up
+    public const string ArrowDown = "\uEA16"; // arrow-down
+    public const string Play = "\uED46"; // player-play
+    public const string Stop = "\uED4A"; // player-stop
+    public const string Save = "\uEB62"; // device-floppy
+    public const string Home = "\uEAC1"; // home
+    public const string Launch = "\uEC45"; // rocket
+    public const string Close = "\uEB55"; // x
+    public const string Hide = "\uECF0"; // eye-off
+    public const string View = "\uEA9A"; // eye
+    public const string Search = "\uEB1C"; // search
+    public const string Clear = "\uEB8B"; // eraser
+    public const string Delete = "\uEB41"; // trash
+    public const string Add = "\uEB0B"; // plus
+    public const string Remove = "\uEAF2"; // minus
+    public const string Check = "\uEA5E"; // check
+    public const string CheckCircle = "\uEA67"; // circle-check
+    public const string Folder = "\uEAAD"; // folder
+    public const string Location = "\uEAE8"; // map-pin
+    public const string Wifi = "\uEB52"; // wifi
+    public const string Robot = "\uF00B"; // robot
+    public const string Timer = "\uFF9B"; // stopwatch
+    public const string Person = "\uEB4D"; // user
+    public const string Heart = "\uEABE"; // heart
+    public const string Star = "\uEB2E"; // star
+    public const string Coins = "\uF65D"; // coins
+    public const string Bolt = "\uEA38"; // bolt
+    public const string Desktop = "\uEA89"; // device-desktop
+    public const string Clock = "\uEA70"; // clock
+    public const string Refresh = "\uEB13"; // refresh
+    public const string Reset = "\uEB16"; // rotate
+    public const string Volume = "\uEB51"; // volume
+    public const string PlaySound = "\uED46"; // player-play
+    public const string Info = "\uEAC5"; // info-circle
+    public const string Keyboard = "\uEBD6"; // keyboard
+    public const string Language = "\uEBBE"; // language
+    public const string Bag = "\uEF47"; // backpack
+    public const string Paw = "\uEFF9"; // paw
+    public const string Palette = "\uEB01"; // palette
 }

@@ -12,14 +12,14 @@ public sealed partial class MainForm
             (new(Glyphs.Dashboard, L.T("nav.dashboard")), BuildStatsPage()),
             (new(Glyphs.Connection, L.T("nav.connection")), BuildConnectionPage()),
             (new(Glyphs.Shield, L.T("nav.protection")), BuildProtectionPage()),
-            (new(Glyphs.Attack, L.T("nav.attack")), BuildAttackPage()),
-            (new(Glyphs.Pickup, L.T("nav.pickup")), BuildPickupPage()),
-            (new(Glyphs.Star, L.T("nav.unique")), BuildUniquePage()),
             (new(Glyphs.Party, L.T("nav.party")), BuildPartyPage()),
             (new(Glyphs.Heart, L.T("nav.res")), BuildResPage()),
+            (new(Glyphs.Attack, L.T("nav.attack")), BuildAttackPage()),
+            (new(Glyphs.Pickup, L.T("nav.pickup")), BuildPickupPage()),
+            (new(Glyphs.Paw, L.T("nav.unique")), BuildUniquePage()),
 #if !NO_TARGET_SUPPORT
-            (new(Glyphs.Target, L.T("nav.target")), BuildTargetBotPage()),
             (new(Glyphs.SmartTarget, L.T("nav.smartTarget")), BuildSmartTargetPage()),
+            (new(Glyphs.Target, L.T("nav.target")), BuildTargetBotPage()),
 #endif
             (new(Glyphs.Chat, L.T("nav.chat")), BuildChatPage()),
             (new(Glyphs.Alert, L.T("nav.sounds")), BuildSoundPage()),

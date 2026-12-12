@@ -20,6 +20,9 @@ public sealed class BotSettings
     /// <summary>Arayüz dili (tr / en / ar). Uygulama geneli; karakter profillerine kopyalanmaz.</summary>
     public string Language { get; set; } = "tr";
 
+    /// <summary>Arayüz teması (natanz, github, dracula, nord, onedark, tokyo, catppuccin, monokai, gruvbox, solarized, silkroad, light). Uygulama geneli.</summary>
+    public string Theme { get; set; } = "natanz";
+
     /// <summary>
     /// Ayar şeması sürümü. Eski dosyalarda yoktur (0); <see cref="Load"/> tek seferlik geçişleri uygular.
     /// 1: "İsteğe bağlı port izleme" varsayılanı kapalıya alındı.

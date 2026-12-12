@@ -8,12 +8,12 @@ Project Natanz sits as a local proxy between `sro_client.exe` and the game serve
 
 ## Download
 
-Latest version: **v2.2.7** — [release page](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.7) · [all releases](https://github.com/halillcam/ProjectNatanz/releases)
+Latest version: **v2.2.8** — [release page](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.8) · [all releases](https://github.com/halillcam/ProjectNatanz/releases)
 
 | Edition | Fresh install | Update an existing install |
 |---|---|---|
-| **Full** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_Full_Setup_v2.2.7.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_Full_Update_v2.2.7.zip) |
-| **NoTS** (without Target Support) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_NoTS_Setup_v2.2.7.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_NoTS_Update_v2.2.7.zip) |
+| **Full** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.8/ProjectNatanz_Full_Setup_v2.2.8.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.8/ProjectNatanz_Full_Update_v2.2.8.zip) |
+| **NoTS** (without Target Support) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.8/ProjectNatanz_NoTS_Setup_v2.2.8.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.8/ProjectNatanz_NoTS_Update_v2.2.8.zip) |
 
 - **Full:** every feature, including the **Target Support** page (Smart Target Enemy key) and the **Target Bot** page (master-based targeting).
 - **NoTS:** the same bot **without** Target Support and Target Bot: no targeting pages, no targeting hotkey, and the GM radar's "stop Target Support" option is hidden. Everything else (protection, attack, pickup, party CMD, Auto-Res, alerts, chat…) is identical.
@@ -96,3 +96,5 @@ This project was developed with the help of AI models — **Claude Opus 5.5** an
 ## License
 
 [MIT](LICENSE) © 2026 DeveloperNatanz
+
+Interface icons: [Tabler Icons](https://tabler.io/icons) (MIT) — see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).

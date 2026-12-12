@@ -238,6 +238,22 @@ internal sealed class NStatusBar : Control
         SetStyle(ControlStyles.Selectable, false);
         BackColor = Theme.SurfaceLow;
         Height = Theme.Px(56);
+        ThemeCombo.BackColor = Theme.SurfaceLow;
+        Controls.Add(ThemeCombo);
+    }
+
+    /// <summary>Tema seçici: palet simgesinin yanında seçili temayı gösteren açılır liste (MainForm doldurur).</summary>
+    public NComboBox ThemeCombo { get; } = new(174) { Height = Theme.Px(28) };
+
+    private int ThemeIconWidth => Theme.Px(24);
+    private int ThemeButtonSpace => ThemeIconWidth + ThemeCombo.Width + Theme.Px(16);
+
+    protected override void OnLayout(LayoutEventArgs levent)
+    {
+        base.OnLayout(levent);
+        int pad = Theme.Px(Theme.PageMargin);
+        var r = new Rectangle(Width - pad - ThemeCombo.Width, (Height - ThemeCombo.Height) / 2, ThemeCombo.Width, ThemeCombo.Height);
+        ThemeCombo.Bounds = Theme.Mirror(r, Width);
     }
 
     public string HpLabel { get; set; } = "HP";
@@ -293,12 +309,14 @@ internal sealed class NStatusBar : Control
         var botSize = NPill.Measure(_bot, Theme.SmallStrong);
         int connW = connSize.Width + Theme.Px(18);
         int botW = botSize.Width + Theme.Px(18);
-        int right = Width - pad;
+        int right = Width - pad - ThemeButtonSpace;
         var upRect = new Rectangle(right - upW, midY - pillH / 2, upW, pillH);
         var botRect = new Rectangle(upRect.X - Theme.Px(10) - botW, midY - pillH / 2, botW, pillH);
         var connRect = new Rectangle(botRect.X - Theme.Px(10) - connW, midY - pillH / 2, connW, pillH);
         int rightBlockLeft = connRect.X - Theme.Px(20);
 
+        var iconR = new Rectangle(Width - pad - ThemeCombo.Width - ThemeIconWidth, 0, ThemeIconWidth, Height);
+        Theme.Glyph(g, Glyphs.Palette, Theme.Mirror(iconR, Width), Theme.OnSurfaceVariant);
         var mUp = Theme.Mirror(upRect, Width);
         Theme.FillRound(g, mUp, Theme.Px(6), Theme.SurfaceLowest, Theme.OutlineVariant);
         Theme.TextCenter(g, _uptime, Theme.Mono, mUp, Theme.OnSurface);
@@ -395,7 +413,7 @@ internal sealed class NDialog : Form
 {
     private static readonly Lazy<Icon?> DialogIcon = new(AppIcon.CreateWindowIcon);
 
-    private NDialog(string title, string message, string okText, string? cancelText, ButtonKind okKind, Control? header = null)
+    private NDialog(string title, string message, string okText, string? cancelText, ButtonKind okKind, Control? header = null, Control? body = null, int width = 380)
     {
         Text = title;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -404,7 +422,7 @@ internal sealed class NDialog : Form
         StartPosition = FormStartPosition.CenterParent;
         BackColor = Theme.Surface;
         Font = Theme.Body;
-        ClientSize = new Size(Theme.Px(380), Theme.Px(150));
+        ClientSize = new Size(Theme.Px(width), Theme.Px(150));
         Icon = DialogIcon.Value;
 
         var msg = new NLabel(message, Theme.Body) { Wrap = true };
@@ -421,7 +439,7 @@ internal sealed class NDialog : Form
 
         var stack = new NStack { Dock = DockStyle.Fill, Padding = new Padding(Theme.Px(20)), BackColor = Theme.Surface, Spacing = Theme.Px(18) };
         if (header != null) stack.Controls.Add(header);
-        stack.Controls.Add(msg);
+        stack.Controls.Add(body ?? msg);
         stack.Controls.Add(buttons.NoStretch());
         Controls.Add(stack);
         Shown += (_, _) => ok.Focus();
@@ -433,7 +451,8 @@ internal sealed class NDialog : Form
         Load += (_, _) =>
         {
             int h = stack.GetPreferredSize(new Size(ClientSize.Width, 0)).Height;
-            ClientSize = new Size(ClientSize.Width, h);
+            int max = Screen.FromControl(this).WorkingArea.Height - Theme.Px(80);
+            ClientSize = new Size(ClientSize.Width, Math.Min(h, max));
         };
     }
 
@@ -446,6 +465,23 @@ internal sealed class NDialog : Form
     public static bool Confirm(IWin32Window owner, string title, string message, string okText, string cancelText, bool danger = false)
     {
         using var d = new NDialog(title, message, okText, cancelText, danger ? ButtonKind.Danger : ButtonKind.Primary);
+        return d.ShowDialog(owner) == DialogResult.OK;
+    }
+
+    /// <summary>Güncelleme sorusu: sürüm notları iki sütun (yatay) olarak gösterilir, düğmeler her zaman görünür kalır.</summary>
+    public static bool ConfirmUpdate(IWin32Window owner, string title, string header, string notes, string footer, string okText, string cancelText)
+    {
+        var lines = notes.Split('\n').Where(l => l.Length > 0).ToList();
+        int half = (lines.Count + 1) / 2;
+        var body = new NStack { Spacing = Theme.Px(12) };
+        body.Controls.Add(new NLabel(header, Theme.BodyBold) { Wrap = true });
+        var cols = new NRow { Spacing = Theme.Px(20), EqualHeight = false };
+        cols.Controls.Add(new NLabel(string.Join("\n", lines.Take(half)), Theme.Body) { Wrap = true }.Weight(1, 200));
+        if (lines.Count > half)
+            cols.Controls.Add(new NLabel(string.Join("\n", lines.Skip(half)), Theme.Body) { Wrap = true }.Weight(1, 200));
+        body.Controls.Add(cols);
+        body.Controls.Add(new NLabel(footer, Theme.Body) { Wrap = true });
+        using var d = new NDialog(title, "", okText, cancelText, ButtonKind.Primary, null, body, 760);
         return d.ShowDialog(owner) == DialogResult.OK;
     }
 

@@ -360,7 +360,7 @@ internal sealed class NPill : Control
     {
         Color bg = Theme.Mix(Theme.SurfaceLowest, accent, .16f);
         Color border = Color.FromArgb(110, accent);
-        Color fg = Theme.Mix(accent, Color.White, .35f);
+        Color fg = Theme.Emphasize(accent, .35f);
         Theme.FillRound(g, r, r.Height / 2, bg, border);
         int x = r.X + Theme.Px(10);
         if (!string.IsNullOrEmpty(glyph))
@@ -648,7 +648,7 @@ internal sealed class NSlider : NControl, IWheelTarget
         int knob = Theme.Px(14);
         int cx = Track.X + fillW;
         var kr = Theme.Mirror(new Rectangle(cx - knob / 2, Height / 2 - knob / 2, knob, knob), Width);
-        using (var kb = new SolidBrush(Enabled ? (Hovered || _drag || ShowFocus ? Theme.Mix(Theme.Primary, Color.White, .2f) : Theme.Primary) : Theme.Disabled))
+        using (var kb = new SolidBrush(Enabled ? (Hovered || _drag || ShowFocus ? Theme.Emphasize(Theme.Primary, .2f) : Theme.Primary) : Theme.Disabled))
             g.FillEllipse(kb, kr);
         using (var kp = new Pen(Theme.Surface, Theme.Px(2)))
             g.DrawEllipse(kp, kr);
@@ -784,6 +784,8 @@ internal sealed class NComboBox : NControl
     public event EventHandler? SelectedIndexChanged;
     public Func<object, Color?>? ItemColor { get; set; }
     public int MaxVisibleItems { get; set; } = 10;
+    /// <summary>Seçili öğenin önünde gösterilen etiket ("Tema: Dracula"); açılır listede yalnızca öğeler görünür.</summary>
+    public string Prefix { get; set; } = "";
 
     public IReadOnlyList<object> Items => _items;
     public bool DroppedDown => _popup is { Visible: true };
@@ -882,7 +884,16 @@ internal sealed class NComboBox : NControl
         int arrowW = Theme.Px(28);
         string text = SelectedItem?.ToString() ?? "";
         Color fg = !Enabled ? Theme.Disabled : (SelectedItem != null ? ItemColor?.Invoke(SelectedItem) : null) ?? Theme.OnSurface;
-        Theme.TextLeft(g, text, Font, Theme.Mirror(new Rectangle(Theme.Px(10), 0, Width - arrowW - Theme.Px(12), Height), Width), fg);
+        int textX = Theme.Px(10);
+        if (Prefix.Length > 0 && text.Length > 0)
+        {
+            // Etiket vurgu renginde ("Tema:"), seçili öğe normal renkte.
+            string label = Prefix + ": ";
+            int lw = Theme.Measure(label.TrimEnd(), Font).Width + Theme.Px(6);
+            Theme.TextLeft(g, label.TrimEnd(), Font, Theme.Mirror(new Rectangle(textX, 0, lw, Height), Width), Enabled ? Theme.Primary : Theme.Disabled, false);
+            textX += lw;
+        }
+        Theme.TextLeft(g, text, Font, Theme.Mirror(new Rectangle(textX, 0, Width - arrowW - textX - Theme.Px(2), Height), Width), fg);
         Theme.Glyph(g, open ? Glyphs.ChevronUp : Glyphs.ChevronDown,
             Theme.Mirror(new Rectangle(Width - arrowW, 0, arrowW - Theme.Px(4), Height), Width),
             Enabled ? Theme.OnSurfaceVariant : Theme.Disabled, Theme.IconSmall);

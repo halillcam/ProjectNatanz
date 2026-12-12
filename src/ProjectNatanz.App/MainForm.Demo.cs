@@ -1,4 +1,5 @@
 #if DEBUG
+using ProjectNatanz.App.Ui;
 using ProjectNatanz.Core.Data;
 using ProjectNatanz.Core.Modules;
 using ProjectNatanz.Core.State;
@@ -21,6 +22,13 @@ public sealed partial class MainForm
             t.Dispose();
             FillDemo();
             StartDemoMovement();
+            var argv = Environment.GetCommandLineArgs();
+            int live = Array.IndexOf(argv, "--demo-theme");
+            if (live >= 0 && live + 1 < argv.Length) ApplyThemeLive(argv[live + 1]);
+            if (Environment.GetCommandLineArgs().Contains("--demo-update"))
+                NDialog.ConfirmUpdate(this, L.T("update.title"), L.F("update.header", "2.2.8", "2.2.7"),
+                    string.Join("\n", Enumerable.Range(1, 12).Select(i => $"• Örnek sürüm notu {i}: bu satır güncelleme penceresinin iki sütun düzenini denemek için uzun yazıldı.")),
+                    L.T("update.footer"), L.T("update.yes"), L.T("update.later"));
             if (Environment.GetCommandLineArgs().Contains("--demo-gateway"))
                 AutoFillGatewayFromClient(_clientPath.Text.Trim());
             if (Environment.GetCommandLineArgs().Contains("--demo-scroll-end"))

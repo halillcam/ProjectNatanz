@@ -13,7 +13,7 @@
     <Product>Project Natanz</Product>
     <AssemblyTitle>Project Natanz</AssemblyTitle>
     <FileDescription>Project Natanz</FileDescription>
-    <Version>2.2.7</Version>
+    <Version>2.2.8</Version>
     <Company>Project Natanz</Company>
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
@@ -21,6 +21,7 @@
   <ItemGroup>
     <EmbeddedResource Include="app.ico" />
     <EmbeddedResource Include="Assets\*.png" />
+    <EmbeddedResource Include="Assets\tabler-icons.ttf" />
   </ItemGroup>
 
   <!-- Sürüm: varsayılan tam sürüm. "-p:Edition=NoTargetSupport" Target Support'suz sürümü derler. -->

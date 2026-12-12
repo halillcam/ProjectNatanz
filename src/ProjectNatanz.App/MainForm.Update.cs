@@ -13,7 +13,7 @@ public sealed partial class MainForm
 #else
     private const string Edition = "Full";
 #endif
-    private const int FirstUpdateCheckMs = 4_000;
+    private const int FirstUpdateCheckMs = 200;
     private const int UpdateCheckIntervalMs = 3 * 60 * 60 * 1000;
 
     private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = FirstUpdateCheckMs };
@@ -53,8 +53,8 @@ public sealed partial class MainForm
             }
             if (info == null || info.Version == _declinedUpdate || IsDisposed || _isBotHidden) return;
 
-            string question = L.F("update.question", info.Version.ToString(3), CurrentVersion.ToString(3), ShortNotes(info.Notes));
-            if (!NDialog.Confirm(this, L.T("update.title"), question, L.T("update.yes"), L.T("update.later")))
+            string header = L.F("update.header", info.Version.ToString(3), CurrentVersion.ToString(3));
+            if (!NDialog.ConfirmUpdate(this, L.T("update.title"), header, ShortNotes(info.Notes), L.T("update.footer"), L.T("update.yes"), L.T("update.later")))
             {
                 _declinedUpdate = info.Version;
                 return;

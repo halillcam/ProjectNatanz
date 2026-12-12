@@ -33,6 +33,11 @@ public sealed partial class MainForm
             RefreshAutoLoginStatus();
         }),
         GaveUp = () => RaiseAutomationAlarm("toast.autoLogin"),
+        EnteredWorld = () => RunOnUi(() =>
+        {
+            if (_settings.Login.AutoLogin.HideClientAfterLogin && !_clientWindow.IsHidden)
+                ToggleClientVisibility();
+        }),
     };
 
     private void RaiseAutomationAlarm(string titleKey)
@@ -98,6 +103,7 @@ public sealed partial class MainForm
             Number(() => s.RetryDelaySeconds, 5, 600, v => s.RetryDelaySeconds = v, L.T("login.seconds")),
             record));
         card.Add(Check(L.T("login.resume"), () => s.ResumeBot, v => s.ResumeBot = v).NoStretch());
+        card.Add(Check(L.T("login.hideClient"), () => s.HideClientAfterLogin, v => s.HideClientAfterLogin = v).NoStretch());
         card.Add(_autoLoginStatus);
         _syncUiFromSettings.Add(RefreshAutoLoginStatus);
         RefreshAutoLoginStatus();

@@ -184,21 +184,40 @@ public sealed partial class MainForm
         var e = (ChatEntry)item;
         int w = _chatList.Width;
         Color color = ColorOf(e.Filter);
-        int x = row.X + Theme.Px(10);
+        // Satır zemini: aralıklı hafif şerit + kanal renginde sol çizgi.
+        if (state.Index % 2 == 1 && !state.Selected && !state.Hovered)
+            using (var stripe = new SolidBrush(Theme.Mix(Theme.SurfaceLowest, Theme.Surface, .45f)))
+                g.FillRectangle(stripe, Theme.Mirror(new Rectangle(row.X + 1, row.Y, row.Width - 2, row.Height), w));
+        using (var bar = new SolidBrush(Color.FromArgb(200, color)))
+            g.FillRectangle(bar, Theme.Mirror(new Rectangle(row.X + 1, row.Y + Theme.Px(4), Theme.Px(3), row.Height - Theme.Px(8)), w));
+
+        int x = row.X + Theme.Px(14);
         string time = e.Time.ToString("HH:mm:ss");
-        int tw = Theme.Measure("00:00:00", Theme.MonoSmall).Width + Theme.Px(10);
+        int tw = Theme.Measure("00:00:00", Theme.MonoSmall).Width + Theme.Px(12);
         Theme.TextLeft(g, time, Theme.MonoSmall, Theme.Mirror(new Rectangle(x, row.Y, tw, row.Height), w), Theme.Outline, false);
         x += tw;
+
+        // Kanal etiketi: hepsi aynı genişlikte, ortalı.
         string tag = TagOf(e.Channel);
-        int tagW = Theme.Px(86);
-        var tsz = NPill.Measure(tag, Theme.SmallStrong);
-        var tr = new Rectangle(x, row.Y + (row.Height - tsz.Height) / 2, Math.Min(tagW - Theme.Px(6), tsz.Width), tsz.Height);
-        NPill.Draw(g, Theme.Mirror(tr, w), tag, color, Theme.SmallStrong);
-        x += tagW;
-        string sender = e.Sender + ":";
-        int sw = Math.Min(Theme.Measure(sender, Theme.LabelStrong).Width + Theme.Px(6), Theme.Px(180));
-        Theme.TextLeft(g, sender, Theme.LabelStrong, Theme.Mirror(new Rectangle(x, row.Y, sw, row.Height), w), Theme.Mix(color, Color.White, .25f));
-        x += sw + Theme.Px(4);
-        Theme.TextLeft(g, e.Text, Theme.Body, Theme.Mirror(new Rectangle(x, row.Y, row.Right - x - Theme.Px(8), row.Height), w), Theme.OnSurface);
+        int tagW = Theme.Px(70), tagH = Theme.Px(20);
+        var tr = Theme.Mirror(new Rectangle(x, row.Y + (row.Height - tagH) / 2, tagW, tagH), w);
+        Theme.FillRound(g, tr, tagH / 2, Theme.Mix(Theme.SurfaceLowest, color, .16f), Color.FromArgb(110, color));
+        Theme.TextCenter(g, tag, Theme.SmallStrong, tr, Theme.Emphasize(color, .35f));
+        x += tagW + Theme.Px(12);
+
+        // Nick: sabit genişlikli sütun, taşarsa kısaltılır; mesaj hep aynı hizadan başlar.
+        int nickW = Theme.Px(150);
+        Theme.TextLeft(g, e.Sender, Theme.LabelStrong, Theme.Mirror(new Rectangle(x, row.Y, nickW, row.Height), w), Theme.Emphasize(color, .25f));
+        x += nickW;
+        using (var sep = new Pen(Theme.OutlineVariant))
+        {
+            int sx = Theme.Mirror(new Rectangle(x, 0, 1, 1), w).X;
+            g.DrawLine(sep, sx, row.Y + Theme.Px(5), sx, row.Bottom - Theme.Px(5));
+        }
+        x += Theme.Px(12);
+
+        bool system = e.Filter is ChatFilter.Notice or ChatFilter.Unique;
+        Theme.TextLeft(g, e.Text, Theme.Body, Theme.Mirror(new Rectangle(x, row.Y, row.Right - x - Theme.Px(10), row.Height), w),
+            system ? Theme.Emphasize(color, .2f) : Theme.OnSurface);
     }
 }

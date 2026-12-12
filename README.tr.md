@@ -8,12 +8,12 @@ Project Natanz, `sro_client.exe` ile oyun sunucusu arasında yerel bir proxy ola
 
 ## İndir
 
-Son sürüm: **v2.2.7** — [sürüm sayfası](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.7) · [tüm sürümler](https://github.com/halillcam/ProjectNatanz/releases)
+Son sürüm: **v2.2.8** — [sürüm sayfası](https://github.com/halillcam/ProjectNatanz/releases/tag/v2.2.8) · [tüm sürümler](https://github.com/halillcam/ProjectNatanz/releases)
 
 | Sürüm | Sıfır kurulum | Mevcut kurulumu güncelle |
 |---|---|---|
-| **Full (Tam)** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_Full_Setup_v2.2.7.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_Full_Update_v2.2.7.zip) |
-| **NoTS** (Target Support'suz) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_NoTS_Setup_v2.2.7.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.7/ProjectNatanz_NoTS_Update_v2.2.7.zip) |
+| **Full (Tam)** | [⬇ Full Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.8/ProjectNatanz_Full_Setup_v2.2.8.zip) | [⬇ Full Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.8/ProjectNatanz_Full_Update_v2.2.8.zip) |
+| **NoTS** (Target Support'suz) | [⬇ NoTS Setup](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.8/ProjectNatanz_NoTS_Setup_v2.2.8.zip) | [⬇ NoTS Update](https://github.com/halillcam/ProjectNatanz/releases/download/v2.2.8/ProjectNatanz_NoTS_Update_v2.2.8.zip) |
 
 - **Full (Tam):** Tüm özellikler; **Target Support** (Akıllı Target Enemy tuşu) ve **Target Bot** (master tabanlı hedef alma) sayfaları dahil.
 - **NoTS:** Aynı bot, ama **Target Support ve Target Bot olmadan**: hedef alma sayfaları ve kısayol tuşu yok, GM radarındaki "Target Support'u durdur" seçeneği gizli. Geri kalan her şey (koruma, saldırı, toplama, parti CMD, otomatik res, uyarılar, sohbet…) birebir aynı.
@@ -96,3 +96,5 @@ Bu proje yapay zeka modelleri — **Claude Opus 5.5** ve **Gemini 4 Neon** — y
 ## Lisans
 
 [MIT](LICENSE) © 2026 DeveloperNatanz
+
+Arayüz ikonları: [Tabler Icons](https://tabler.io/icons) (MIT) — bkz. [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).

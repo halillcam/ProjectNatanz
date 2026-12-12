@@ -12,6 +12,8 @@ public sealed class AutoLoginSettings
     public string CharacterName { get; set; } = "";
     /// <summary>Kopmadan önce bot çalışıyorsa oyuna girince yeniden başlat.</summary>
     public bool ResumeBot { get; set; } = true;
+    /// <summary>Oto girişle karakter oyuna girince client penceresini gizle.</summary>
+    public bool HideClientAfterLogin { get; set; }
     public int MaxAttempts { get; set; } = 3;
     public int RetryDelaySeconds { get; set; } = 30;
     /// <summary>Sunucu şifreyi reddetti: yeni şifre girilene kadar hiçbir giriş denenmez.</summary>
